@@ -1,0 +1,147 @@
+@model NgoDonation.Web.Models.AidListViewModel
+@{
+    ViewData["Title"] = "Aid Requests";
+    var aidTypeIcons = new Dictionary<string, (string icon, string color)>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Food Aid"]       = ("restaurant",       "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400"),
+        ["Clothing Aid"]   = ("checkroom",        "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"),
+        ["Cash Aid"]       = ("payments",         "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400"),
+        ["Medicine Aid"]   = ("medical_services", "bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"),
+        ["Education Aid"]  = ("school",           "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"),
+    };
+    (string icon, string color) GetAidStyle(string type) =>
+        aidTypeIcons.TryGetValue(type, out var s) ? s : ("volunteer_activism", "bg-slate-100 dark:bg-slate-800 text-slate-500");
+}
+
+<!-- Page Header -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <div>
+        <h2 class="text-2xl font-bold tracking-tight text-text-main dark:text-white">Aid Distribution List</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Page @Model.Page of @(Model.TotalPages == 0 ? 1 : Model.TotalPages)
+            &bull; @Model.TotalCount total distributions
+        </p>
+    </div>
+    <div class="flex gap-3">
+        <a asp-controller="Aid" asp-action="Pending"
+           class="flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-2.5 text-sm font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">pending_actions</span> Pending Approvals
+        </a>
+        <a asp-controller="Aid" asp-action="Create"
+           class="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-primary/25 hover:bg-primary/90 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">add</span> New Aid Entry
+        </a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="mb-6 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 px-5 py-3 text-sm text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-2">
+        <span class="material-symbols-outlined text-lg">check_circle</span>@TempData["Success"]
+    </div>
+}
+
+<!-- Search -->
+<form method="get" asp-action="Index" class="mb-6 relative group">
+    <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors text-xl">search</span>
+    <input name="q" value="@Model.SearchQuery" type="text"
+           class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-900 pl-12 pr-4 py-3.5 text-sm text-text-main dark:text-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none shadow-sm transition-all"
+           placeholder="Search by beneficiary name or aid type..." />
+</form>
+
+<!-- List Card -->
+<div class="bg-card-bg dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+    <div class="divide-y divide-slate-100 dark:divide-slate-800">
+        @foreach (var a in Model.AidDistributions)
+        {
+            var (icon, colorClass) = GetAidStyle(a.AidType);
+            <div class="p-4 sm:p-5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between group">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl @colorClass flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined">@icon</span>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-text-main dark:text-white group-hover:text-primary transition-colors">
+                            @a.Beneficiary.FullName
+                        </h3>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                            @a.AidType &bull; @a.Date.ToLocalTime().ToString("dd.MM.yyyy") &bull; Qty: @a.Quantity
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    @if (a.IsApproved)
+                    {
+                        <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-bold rounded-full uppercase tracking-wider">
+                            Delivered
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-bold rounded-full uppercase tracking-wider">
+                            Pending
+                        </span>
+                    }
+                    <a asp-controller="Aid" asp-action="Pending"
+                       class="p-2 text-slate-300 hover:text-primary dark:hover:text-primary transition-colors opacity-0 group-hover:opacity-100">
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </a>
+                </div>
+            </div>
+        }
+        @if (!Model.AidDistributions.Any())
+        {
+            <div class="p-16 text-center text-slate-400 dark:text-slate-500">
+                <span class="material-symbols-outlined text-5xl block mb-3">volunteer_activism</span>
+                <p class="italic text-sm">No aid distributions found@(string.IsNullOrEmpty(Model.SearchQuery) ? "." : $" for \"{Model.SearchQuery}\".")</p>
+            </div>
+        }
+    </div>
+
+    <!-- Pagination -->
+    @if (Model.TotalPages > 1)
+    {
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-2">
+            @if (Model.Page > 1)
+            {
+                <a asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-q="@Model.SearchQuery"
+                   class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 transition-colors">
+                    <span class="material-symbols-outlined">chevron_left</span>
+                </a>
+            }
+            else
+            {
+                <span class="w-10 h-10 flex items-center justify-center rounded-lg text-slate-300 dark:text-text-main cursor-not-allowed">
+                    <span class="material-symbols-outlined">chevron_left</span>
+                </span>
+            }
+            @for (int i = Math.Max(1, Model.Page - 1); i <= Math.Min(Model.TotalPages, Model.Page + 2); i++)
+            {
+                if (i == Model.Page)
+                {
+                    <span class="w-10 h-10 flex items-center justify-center rounded-lg bg-primary text-white font-bold text-sm">@i</span>
+                }
+                else
+                {
+                    <a asp-action="Index" asp-route-page="@i" asp-route-q="@Model.SearchQuery"
+                       class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 transition-colors text-sm font-medium">@i</a>
+                }
+            }
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-q="@Model.SearchQuery"
+                   class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 transition-colors">
+                    <span class="material-symbols-outlined">chevron_right</span>
+                </a>
+            }
+        </div>
+    }
+</div>
+
+<!-- Mobile FAB -->
+<div class="fixed bottom-8 right-8 md:hidden">
+    <a asp-controller="Aid" asp-action="Create"
+       class="w-14 h-14 bg-primary text-white rounded-full shadow-lg shadow-primary/40 flex items-center justify-center hover:scale-110 transition-transform">
+        <span class="material-symbols-outlined">add</span>
+    </a>
+</div>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Help Done</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#A82323",
+                        "secondary": "#6D9E51",
+                        "background-light": "#FFFFED",
+                        "card-bg": "#F2F2E5",
+                        "background-dark": "#0F172A",
+                        "text-main": "#3C3C3C"
+                    },
+                    fontFamily: { "display": ["Manrope", "sans-serif"] },
+                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+    <style>
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    </style>
+    <script>
+        // Check for dark mode preference at the very beginning
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-text-main dark:text-slate-100 min-h-screen flex flex-col">
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-50 w-full border-b border-slate-200 dark:border-slate-800 bg-card-bg/80 dark:bg-background-dark/80 backdrop-blur-md">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="flex h-16 items-center justify-between">
+                <!-- Logo -->
+                <div class="flex items-center gap-2">
+                    <a asp-controller="Home" asp-action="Index" class="flex items-center gap-2">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white">
+                            <span class="material-symbols-outlined">volunteer_activism</span>
+                        </div>
+                        <span class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Help<span class="text-primary text-sm align-top">Done</span></span>
+                    </a>
+                </div>
+                <!-- Nav Links -->
+                <nav class="hidden md:flex items-center space-x-1">
+                    @{
+                        var ctrl = ViewContext.RouteData.Values["Controller"]?.ToString();
+                        var action = ViewContext.RouteData.Values["Action"]?.ToString();
+                    }
+                    <a asp-controller="Home" asp-action="Index"
+                       class="flex items-center gap-2 px-3 py-2 text-sm font-semibold rounded-lg transition-colors @(ctrl == "Home" && action == "Index" ? "text-primary bg-primary/10" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+                        <span class="material-symbols-outlined text-[18px]">dashboard</span> Dashboard
+                    </a>
+                    <a asp-controller="Donation" asp-action="Index"
+                       class="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-colors @(ctrl == "Donation" ? "text-primary bg-primary/10 font-semibold" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+                        <span class="material-symbols-outlined text-[18px]">volunteer_activism</span> Donations
+                    </a>
+                    <a asp-controller="Aid" asp-action="Index"
+                       class="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-colors @(ctrl == "Aid" ? "text-primary bg-primary/10 font-semibold" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+                        <span class="material-symbols-outlined text-[18px]">ads_click</span> Aid Requests
+                    </a>
+                    <a asp-controller="Stock" asp-action="Index"
+                       class="flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-colors @(ctrl == "Stock" ? "text-primary bg-primary/10 font-semibold" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+                        <span class="material-symbols-outlined text-[18px]">inventory_2</span> Stock
+                    </a>
+                    @if (User.IsInRole("SystemAdmin"))
+                    {
+                        <a asp-controller="Management" asp-action="Index"
+                           class="flex items-center gap-2 px-3 py-2 text-sm font-semibold rounded-lg transition-colors @(ctrl == "Management" ? "text-primary bg-primary/10" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+                            <span class="material-symbols-outlined text-[18px]">settings</span> Management
+                        </a>
+                    }
+                </nav>
+                <!-- Right Side Actions -->
+                <div class="flex items-center gap-3">
+                    <!-- Theme Toggle -->
+                    <button id="theme-toggle" type="button" class="flex items-center justify-center h-10 w-10 rounded-lg bg-orange-100/50 dark:bg-slate-800 text-orange-600 dark:text-amber-400 hover:bg-orange-200/50 dark:hover:bg-slate-700 transition-all border border-orange-200 dark:border-slate-700" title="Toggle Dark Mode">
+                        <span id="theme-toggle-dark-icon" class="hidden material-symbols-outlined text-xl">dark_mode</span>
+                        <span id="theme-toggle-light-icon" class="hidden material-symbols-outlined text-xl text-amber-400">light_mode</span>
+                    </button>
+                    <!-- Live Notification Bell (ViewComponent) -->
+                    @await Component.InvokeAsync("NotificationBell")
+                    <div class="h-8 w-[1px] bg-slate-200 dark:bg-slate-800"></div>
+                    <div class="flex items-center gap-3">
+                        <div class="hidden text-right lg:block">
+                            <p class="text-sm font-bold text-slate-900 dark:text-white leading-none">@User.Identity?.Name</p>
+                            <p class="text-[11px] font-medium text-slate-500 uppercase mt-1">@User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.Role)?.Value</p>
+                        </div>
+                        <form asp-controller="Auth" asp-action="Logout" method="post" id="logoutForm">
+                            <button type="submit" class="h-10 w-10 rounded-full bg-primary/20 border-2 border-primary/10 flex items-center justify-center hover:bg-primary/30 transition-colors" title="Logout">
+                                <span class="material-symbols-outlined text-primary text-xl">logout</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        @RenderBody()
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-6">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-between gap-4 md:flex-row">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">© 2024 Help Done — NGO Aid Connect Management System. All rights reserved.</p>
+            <div class="flex gap-6">
+                <a class="text-xs font-bold text-slate-500 hover:text-primary transition-colors" href="#">Terms of Service</a>
+                <a class="text-xs font-bold text-slate-500 hover:text-primary transition-colors" href="#">Privacy Policy</a>
+                <a class="text-xs font-bold text-slate-500 hover:text-primary transition-colors" href="#">Support</a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script>
+        var themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+        var themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+
+        // Initial icon state
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            themeToggleLightIcon.classList.remove('hidden');
+        } else {
+            themeToggleDarkIcon.classList.remove('hidden');
+        }
+
+        var themeToggleBtn = document.getElementById('theme-toggle');
+
+        themeToggleBtn.addEventListener('click', function() {
+            // toggle icons
+            themeToggleDarkIcon.classList.toggle('hidden');
+            themeToggleLightIcon.classList.toggle('hidden');
+
+            // if set via local storage previously
+            if (localStorage.getItem('color-theme')) {
+                if (localStorage.getItem('color-theme') === 'light') {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                }
+
+            // if NOT set via local storage previously
+            } else {
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                }
+            }
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

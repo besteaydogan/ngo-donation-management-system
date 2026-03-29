@@ -1,0 +1,225 @@
+@model NgoDonation.Web.Models.LoginViewModel
+@{
+    ViewData["Title"] = "Login";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - NGO Aid Connect</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: { "primary": "#A82323", "secondary": "#6D9E51", "background-light": "#FFFFED", "card-bg": "#F2F2E5", "background-dark": "#0F172A", "text-main": "#3C3C3C" },
+                    fontFamily: { "display": ["Manrope", "sans-serif"] },
+                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+    <script>
+        // Check for dark mode preference at the very beginning
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+    <style>
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-text-main dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Ambient Background Blobs -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div class="absolute -top-[10%] -left-[10%] h-[40%] w-[40%] rounded-full bg-primary/5 blur-[120px]"></div>
+        <div class="absolute -bottom-[10%] -right-[10%] h-[40%] w-[40%] rounded-full bg-primary/5 blur-[120px]"></div>
+    </div>
+
+    <!-- Top Nav -->
+    <header class="sticky top-0 z-50 w-full border-b border-slate-200 dark:border-slate-800 bg-card-bg/80 dark:bg-background-dark/80 backdrop-blur-md">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="flex h-16 items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white">
+                        <span class="material-symbols-outlined">volunteer_activism</span>
+                    </div>
+                    <span class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">NGO<span class="text-primary text-sm align-top">Core</span></span>
+                </div>
+                <nav class="hidden md:flex items-center space-x-1">
+                    <a href="#" class="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">dashboard</span> Dashboard
+                    </a>
+                    <a href="#" class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">inventory_2</span> Donations
+                    </a>
+                    <a href="#" class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">ads_click</span> Aid Requests
+                    </a>
+                    <a href="#" class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">package_2</span> Stock
+                    </a>
+                    <a href="#" class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                        <span class="material-symbols-outlined text-[18px]">settings</span> Management
+                    </a>
+                </nav>
+                <div class="flex items-center gap-3">
+                    <!-- Theme Toggle -->
+                    <button id="theme-toggle" type="button" class="flex items-center justify-center h-10 w-10 rounded-lg bg-orange-100/50 dark:bg-slate-800 text-orange-600 dark:text-amber-400 hover:bg-orange-200/50 dark:hover:bg-slate-700 transition-all border border-orange-200 dark:border-slate-700" title="Toggle Dark Mode">
+                        <span id="theme-toggle-dark-icon" class="hidden material-symbols-outlined text-xl">dark_mode</span>
+                        <span id="theme-toggle-light-icon" class="hidden material-symbols-outlined text-xl text-amber-400">light_mode</span>
+                    </button>
+                    <div class="h-8 w-[1px] bg-slate-200 dark:bg-slate-800"></div>
+                    <div class="h-10 w-10 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-primary">person</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex flex-1 items-center justify-center p-6 pt-10">
+        <div class="w-full max-w-[480px]">
+            <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-card-bg dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-none">
+                <!-- Blue gradient header -->
+                <div class="h-32 relative overflow-hidden flex items-center justify-center" style="background: linear-gradient(135deg, #A82323 0%, #631414 100%);">
+                    <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle at 2px 2px, #ffffed 1px, transparent 0); background-size: 20px 20px;"></div>
+                    <div class="bg-card-bg dark:bg-slate-900 p-3 rounded-2xl shadow-lg relative z-10">
+                        <span class="material-symbols-outlined text-primary text-4xl">inventory_2</span>
+                    </div>
+                </div>
+
+                <div class="p-8 sm:p-10">
+                    <div class="mb-8 text-center">
+                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">System Login</h1>
+                        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Sign in to access the management portal.</p>
+                    </div>
+
+                    <!-- Validation errors -->
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="All" class="mb-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-sm text-red-700 dark:text-red-400 font-medium"></div>
+                    }
+
+                    <form asp-controller="Auth" asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post" class="space-y-5">
+                        <!-- Email -->
+                        <div class="space-y-1.5">
+                            <label asp-for="Email" class="block text-sm font-semibold text-slate-700 dark:text-slate-300">Email Address</label>
+                            <div class="relative group">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 group-focus-within:text-primary transition-colors">
+                                    <span class="material-symbols-outlined text-lg">mail</span>
+                                </div>
+                                <input asp-for="Email" type="email"
+                                       class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-4 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+                                       placeholder="email@organization.com" />
+                            </div>
+                            <span asp-validation-for="Email" class="text-xs text-red-500"></span>
+                        </div>
+
+                        <!-- Password -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label asp-for="Password" class="block text-sm font-semibold text-slate-700 dark:text-slate-300">Password</label>
+                                <a asp-controller="Auth" asp-action="ForgotPassword" class="text-xs font-medium text-primary hover:underline">Forgot Password?</a>
+                            </div>
+                            <div class="relative group">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 group-focus-within:text-primary transition-colors">
+                                    <span class="material-symbols-outlined text-lg">lock</span>
+                                </div>
+                                <input asp-for="Password" type="password" id="passwordInput"
+                                       class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-12 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+                                       placeholder="••••••••" />
+                                <button type="button" onclick="togglePassword()" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                                    <span class="material-symbols-outlined text-lg" id="eyeIcon">visibility</span>
+                                </button>
+                            </div>
+                            <span asp-validation-for="Password" class="text-xs text-red-500"></span>
+                        </div>
+
+                        <!-- Remember Me -->
+                        <div class="flex items-center">
+                            <input asp-for="RememberMe" class="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-primary focus:ring-primary cursor-pointer" />
+                            <label asp-for="RememberMe" class="ml-2 block text-sm text-slate-600 dark:text-slate-400 cursor-pointer">Remember me</label>
+                        </div>
+
+                        <!-- Submit -->
+                        <button type="submit"
+                                class="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 focus:ring-4 focus:ring-primary/30 transition-all">
+                            Sign In
+                            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                        </button>
+                    </form>
+
+                    <!-- Bottom Info -->
+                    <div class="mt-8 border-t border-slate-100 dark:border-slate-800 pt-6 text-center">
+                        <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Corporate Access</p>
+                        <div class="mt-3 flex justify-center gap-4">
+                            <a href="#" class="text-slate-400 hover:text-primary transition-colors"><span class="material-symbols-outlined">help_outline</span></a>
+                            <a href="#" class="text-slate-400 hover:text-primary transition-colors"><span class="material-symbols-outlined">security</span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 text-center">
+                <p class="text-sm text-slate-500 dark:text-slate-400">© 2024 NGO Aid Connect. All rights reserved.</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function togglePassword() {
+            const input = document.getElementById('passwordInput');
+            const icon = document.getElementById('eyeIcon');
+            input.type = input.type === 'password' ? 'text' : 'password';
+            icon.textContent = input.type === 'password' ? 'visibility' : 'visibility_off';
+        }
+
+        // Theme Toggle Logic
+        var themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+        var themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            themeToggleLightIcon.classList.remove('hidden');
+        } else {
+            themeToggleDarkIcon.classList.remove('hidden');
+        }
+
+        var themeToggleBtn = document.getElementById('theme-toggle');
+
+        themeToggleBtn.addEventListener('click', function() {
+            themeToggleDarkIcon.classList.toggle('hidden');
+            themeToggleLightIcon.classList.toggle('hidden');
+
+            if (localStorage.getItem('color-theme')) {
+                if (localStorage.getItem('color-theme') === 'light') {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                }
+            } else {
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                }
+            }
+        });
+    </script>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <partial name="_ValidationScriptsPartial" />
+</body>
+</html>

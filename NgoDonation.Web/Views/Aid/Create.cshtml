@@ -1,0 +1,248 @@
+@model NgoDonation.Web.Models.CreateAidViewModel
+@{
+    ViewData["Title"] = "New Aid Entry";
+    var aidTypes = new[] { "Food Aid", "Clothing Aid", "Cash Aid", "Medicine Aid", "Education Aid", "Other Aid" };
+}
+
+<!-- Breadcrumb -->
+<nav class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-6">
+    <a asp-controller="Aid" asp-action="Index" class="hover:text-primary transition-colors font-medium">Aid Requests</a>
+    <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+    <span class="text-slate-900 dark:text-white font-semibold">New Aid Entry</span>
+</nav>
+
+<!-- Header -->
+<div class="mb-8 flex items-start justify-between">
+    <div>
+        <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-2xl">add_circle_outline</span>
+            New Aid Entry
+        </h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Create a new aid distribution record. Entries require admin approval.</p>
+    </div>
+    <a asp-controller="Aid" asp-action="Index"
+       class="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span> Back to List
+    </a>
+</div>
+
+<div class="flex items-center justify-center">
+    <div class="w-full max-w-2xl">
+        <div class="bg-card-bg dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <!-- Card Header -->
+            <div class="flex items-center gap-3 px-8 py-5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
+                <div class="p-2 bg-primary/10 rounded-lg">
+                    <span class="material-symbols-outlined text-primary">add_circle</span>
+                </div>
+                <div>
+                    <p class="text-sm font-bold text-slate-900 dark:text-white uppercase">New Aid Distribution Form</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Submitted records go to pending approval queue</p>
+                </div>
+            </div>
+
+            <div class="p-8">
+                <!-- ModelState errors -->
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="mb-6 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-sm text-red-700 dark:text-red-400 flex items-start gap-2">
+                        <span class="material-symbols-outlined text-lg shrink-0">error</span>
+                        <div>
+                            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                            {
+                                <p>@error.ErrorMessage</p>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <form asp-controller="Aid" asp-action="Create" method="post" class="space-y-6">
+
+                    <!-- Beneficiary (full width) -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            Beneficiary <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <span class="material-symbols-outlined text-lg">person</span>
+                            </div>
+                            <select id="BeneficiaryId" name="BeneficiaryId" asp-for="BeneficiaryId"
+                                    class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-8 text-sm text-slate-900 dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none">
+                                <option value="">Select a person...</option>
+                                @foreach (var b in Model.Beneficiaries)
+                                {
+                                    <option value="@b.BeneficiaryId">@b.FullName @(!string.IsNullOrEmpty(b.Phone) ? $"— {b.Phone}" : "")</option>
+                                }
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                                <span class="material-symbols-outlined text-lg">expand_more</span>
+                            </div>
+                        </div>
+
+                        <!-- Quick Add Beneficiary -->
+                        <button type="button" id="toggleNewBeneficiary"
+                                class="flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors mt-1">
+                            <span class="material-symbols-outlined text-sm">person_add</span>
+                            Can't find beneficiary? Add new one
+                        </button>
+                        <div id="newBeneficiaryPanel" class="hidden mt-3 p-4 bg-primary/5 dark:bg-primary/10 border border-primary/20 rounded-xl space-y-3">
+                            <p class="text-xs font-bold text-primary uppercase tracking-wider">Quick Add Beneficiary</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <input id="newBeneficiaryName" type="text" placeholder="Full name *"
+                                       class="rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+                                <input id="newBeneficiaryPhone" type="tel" placeholder="Phone (optional)"
+                                       class="rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+                            </div>
+                            <input id="newBeneficiaryAddress" type="text" placeholder="Address (optional)"
+                                   class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="saveBeneficiaryBtn"
+                                        class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors">
+                                    <span class="material-symbols-outlined text-sm">save</span> Add Beneficiary
+                                </button>
+                                <span id="beneficiaryMsg" class="text-xs text-slate-400"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aid Type + Quantity -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                                Aid Type <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <span class="material-symbols-outlined text-lg">category</span>
+                                </div>
+                                <select asp-for="AidType"
+                                        class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-8 text-sm text-slate-900 dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none">
+                                    <option value="">Select type...</option>
+                                    @foreach (var t in aidTypes)
+                                    {
+                                        <option value="@t">@t</option>
+                                    }
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                                    <span class="material-symbols-outlined text-lg">expand_more</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label asp-for="Quantity" class="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                                Quantity <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                    <span class="material-symbols-outlined text-lg">numbers</span>
+                                </div>
+                                <input asp-for="Quantity" type="number" min="1" value="1"
+                                       class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-4 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                                       placeholder="e.g. 1" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Date -->
+                    <div class="space-y-2">
+                        <label asp-for="Date" class="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            Distribution Date <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <span class="material-symbols-outlined text-lg">calendar_today</span>
+                            </div>
+                            <input asp-for="Date" type="date"
+                                   class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-4 text-sm text-slate-900 dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="space-y-2">
+                        <label asp-for="Description" class="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            Description <span class="text-xs font-normal text-slate-400">(optional)</span>
+                        </label>
+                        <textarea asp-for="Description" rows="3"
+                                  class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 px-4 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all resize-none"
+                                  placeholder="Write details about this aid distribution..."></textarea>
+                    </div>
+
+                    <!-- Info banner -->
+                    <div class="flex items-start gap-3 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm text-amber-700 dark:text-amber-400">
+                        <span class="material-symbols-outlined text-lg shrink-0 mt-0.5">info</span>
+                        <p>This entry will be submitted as <strong>pending</strong> and requires approval by a system admin before it takes effect.</p>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-4">
+                        <button type="submit"
+                                class="flex-1 flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold py-3 px-6 rounded-lg transition-all shadow-lg shadow-primary/20 active:scale-[0.98]">
+                            <span class="material-symbols-outlined">save</span>
+                            Submit for Approval
+                        </button>
+                        <a asp-controller="Aid" asp-action="Index"
+                           class="flex-1 flex items-center justify-center gap-2 bg-card-bg dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold py-3 px-6 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-all">
+                            <span class="material-symbols-outlined">close</span>
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <p class="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+            All entries are logged automatically in the system audit trail.
+        </p>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Toggle Quick Add panel
+        document.getElementById('toggleNewBeneficiary').addEventListener('click', function () {
+            const panel = document.getElementById('newBeneficiaryPanel');
+            panel.classList.toggle('hidden');
+            const icon = this.querySelector('span.material-symbols-outlined');
+            icon.textContent = panel.classList.contains('hidden') ? 'person_add' : 'close';
+        });
+
+        // AJAX save beneficiary
+        document.getElementById('saveBeneficiaryBtn').addEventListener('click', async function () {
+            const name = document.getElementById('newBeneficiaryName').value.trim();
+            const phone = document.getElementById('newBeneficiaryPhone').value.trim();
+            const address = document.getElementById('newBeneficiaryAddress').value.trim();
+            const msg = document.getElementById('beneficiaryMsg');
+
+            if (!name) { msg.textContent = 'Name is required.'; msg.className = 'text-xs text-red-500'; return; }
+
+            msg.textContent = 'Saving...'; msg.className = 'text-xs text-slate-400';
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const res = await fetch('/Aid/QuickAddBeneficiary', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `fullName=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone)}&address=${encodeURIComponent(address)}&__RequestVerificationToken=${encodeURIComponent(token)}`
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                const select = document.getElementById('BeneficiaryId');
+                const opt = new Option(`${data.name}${phone ? ' — ' + phone : ''}`, data.id, true, true);
+                select.add(opt);
+                select.value = data.id;
+                document.getElementById('newBeneficiaryPanel').classList.add('hidden');
+                document.getElementById('newBeneficiaryName').value = '';
+                document.getElementById('newBeneficiaryPhone').value = '';
+                document.getElementById('newBeneficiaryAddress').value = '';
+                msg.textContent = '✓ Beneficiary added and selected!';
+                msg.className = 'text-xs text-emerald-600 font-semibold';
+                setTimeout(() => msg.textContent = '', 3000);
+            } else {
+                msg.textContent = data.message ?? 'Error saving beneficiary.';
+                msg.className = 'text-xs text-red-500';
+            }
+        });
+    </script>
+}
