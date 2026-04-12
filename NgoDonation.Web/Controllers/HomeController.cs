@@ -19,6 +19,7 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index()
     {
+        // KPI Cards
         var cashItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName.ToLower() == "cash");
         decimal totalCash = cashItem?.CurrentStock ?? 0;
 
@@ -32,13 +33,39 @@ public class HomeController : Controller
             .CountAsync();
 
         int activeDonors = await _context.Donors.CountAsync();
-
         int pendingRequests = await _context.AidDistributions.CountAsync(a => !a.IsApproved);
 
         var lastMovements = await _context.AuditLogs
             .Include(a => a.User)
             .OrderByDescending(a => a.Date)
             .Take(5)
+            .ToListAsync();
+
+        // Chart: Last 6 months donations
+        var sixMonthsAgo = DateTime.UtcNow.AddMonths(-5);
+        var monthStart = new DateTime(sixMonthsAgo.Year, sixMonthsAgo.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var monthlyDonationsRaw = await _context.Donations
+            .Where(d => d.Date >= monthStart)
+            .GroupBy(d => new { d.Date.Year, d.Date.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Total = g.Sum(d => d.Amount) })
+            .ToListAsync();
+
+        var monthLabels = new List<string>();
+        var monthlyAmounts = new List<decimal>();
+        for (int i = 5; i >= 0; i--)
+        {
+            var dt = DateTime.UtcNow.AddMonths(-i);
+            monthLabels.Add(dt.ToString("MMM yyyy"));
+            var monthData = monthlyDonationsRaw.FirstOrDefault(m => m.Year == dt.Year && m.Month == dt.Month);
+            monthlyAmounts.Add(monthData?.Total ?? 0);
+        }
+
+        // Chart: Aid type distribution (approved only)
+        var aidTypesRaw = await _context.AidDistributions
+            .Where(a => a.IsApproved)
+            .GroupBy(a => a.AidType)
+            .Select(g => new { Type = g.Key, Count = g.Count() })
             .ToListAsync();
 
         var model = new DashboardViewModel
@@ -53,7 +80,11 @@ public class HomeController : Controller
                 Action = a.Action,
                 Table = a.TableName,
                 Date = a.Date
-            }).ToList()
+            }).ToList(),
+            MonthLabels = monthLabels,
+            MonthlyDonations = monthlyAmounts,
+            AidTypeLabels = aidTypesRaw.Select(a => a.Type).ToList(),
+            AidTypeCounts = aidTypesRaw.Select(a => a.Count).ToList()
         };
 
         return View(model);

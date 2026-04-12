@@ -24,4 +24,6 @@ public class CreateDonationViewModel
     public int DonorId { get; set; }
     public List<Donor> Donors { get; set; } = new();
     public IFormFile? Receipt { get; set; }
+    public string Currency { get; set; } = "TRY";
+    public List<string> Currencies { get; set; } = new() { "TRY", "USD", "EUR", "GBP" };
 }

@@ -23,6 +23,7 @@ public class AppDbContext : DbContext
     public DbSet<InventoryItem> Inventory { get; set; } = null!;
     public DbSet<AuditLog> AuditLogs { get; set; } = null!;
     public DbSet<SystemSetting> SystemSettings { get; set; } = null!;
+    public DbSet<FinancialLedger> FinancialLedgers { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +43,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<InventoryItem>().HasKey(i => i.ItemId);
         modelBuilder.Entity<AuditLog>().HasKey(a => a.LogId);
         modelBuilder.Entity<SystemSetting>().HasKey(s => s.SettingId);
+        modelBuilder.Entity<FinancialLedger>().HasKey(f => f.Id);
 
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email).IsUnique();
@@ -75,6 +77,12 @@ public class AppDbContext : DbContext
             .HasOne(a => a.User)
             .WithMany(u => u.AuditLogs)
             .HasForeignKey(a => a.UserId);
+
+        modelBuilder.Entity<FinancialLedger>()
+            .HasOne(f => f.User)
+            .WithMany()
+            .HasForeignKey(f => f.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

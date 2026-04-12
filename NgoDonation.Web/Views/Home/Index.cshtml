@@ -1,6 +1,10 @@
 @model NgoDonation.Web.Models.DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
+    var monthLabelsJson = System.Text.Json.JsonSerializer.Serialize(Model.MonthLabels);
+    var monthDataJson = System.Text.Json.JsonSerializer.Serialize(Model.MonthlyDonations);
+    var aidLabelsJson = System.Text.Json.JsonSerializer.Serialize(Model.AidTypeLabels);
+    var aidDataJson = System.Text.Json.JsonSerializer.Serialize(Model.AidTypeCounts);
 }
 
 <!-- Page Header -->
@@ -10,9 +14,10 @@
         <p class="text-sm text-slate-500 dark:text-slate-400">Track your organization's current status and performance.</p>
     </div>
     <div class="flex gap-3">
-        <button class="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-card-bg dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-text-main dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-            <span class="material-symbols-outlined text-[18px]">download</span> Download Report
-        </button>
+        <a href="/Donation/ExportExcel"
+           class="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-card-bg dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-text-main dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">download</span> Export Excel
+        </a>
         <a asp-controller="Donation" asp-action="Create"
            class="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 transition-colors shadow-sm shadow-primary/25">
             <span class="material-symbols-outlined text-[18px]">add</span> New Donation
@@ -32,7 +37,7 @@
         </div>
         <div>
             <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Total Cash</p>
-            <p class="text-2xl font-extrabold text-text-main dark:text-white">@Model.TotalCash.ToString("C")</p>
+            <p class="text-2xl font-extrabold text-text-main dark:text-white">@Model.TotalCash.ToString("N0") ₺</p>
         </div>
     </div>
 
@@ -79,39 +84,41 @@
     </div>
 </div>
 
-<!-- Donation Chart (visual bar chart) -->
-<div class="mb-8 rounded-xl bg-card-bg dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
-    <div class="mb-6 flex items-center justify-between">
-        <div>
-            <h3 class="text-lg font-bold text-text-main dark:text-white">Last 6 Months Donations</h3>
-            <p class="text-sm text-slate-500 dark:text-slate-400">June – November period overview</p>
+<!-- Charts Row -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+    <!-- Bar Chart: Monthly Donations -->
+    <div class="lg:col-span-2 rounded-xl bg-card-bg dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+        <div class="mb-4 flex items-center justify-between">
+            <div>
+                <h3 class="text-lg font-bold text-text-main dark:text-white">Monthly Donations</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Last 6 months — live data</p>
+            </div>
+            <span class="material-symbols-outlined text-slate-400">bar_chart</span>
         </div>
-        <div class="flex items-center gap-2">
-            <span class="text-2xl font-bold text-text-main dark:text-white">320,000 ₺</span>
-            <span class="flex items-center text-sm font-bold text-emerald-600">
-                <span class="material-symbols-outlined text-[16px]">arrow_upward</span> 12%
-            </span>
+        <div class="relative h-56">
+            <canvas id="donationBarChart"></canvas>
         </div>
     </div>
-    <div class="flex h-56 w-full items-end justify-between gap-4 px-4">
-        @foreach (var bar in new[] {
-            new { Month = "Jun", Height = "60%", Active = false },
-            new { Month = "Jul", Height = "40%", Active = false },
-            new { Month = "Aug", Height = "85%", Active = true },
-            new { Month = "Sep", Height = "75%", Active = false },
-            new { Month = "Oct", Height = "50%", Active = false },
-            new { Month = "Nov", Height = "95%", Active = false }
-        })
-        {
-            <div class="flex flex-1 flex-col items-center gap-3">
-                <div class="group relative w-full rounded-t-lg transition-all hover:brightness-110" style="height: @bar.Height; background: @(bar.Active ? "#A82323" : "#e2e8f0");">
-                    <div class="absolute -top-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-800 text-white text-xs py-1 px-2 rounded whitespace-nowrap">
-                        @bar.Height
-                    </div>
+
+    <!-- Pie Chart: Aid Type Distribution -->
+    <div class="rounded-xl bg-card-bg dark:bg-slate-900 p-6 shadow-sm border border-slate-200 dark:border-slate-800">
+        <div class="mb-4">
+            <h3 class="text-lg font-bold text-text-main dark:text-white">Aid by Type</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Approved distributions</p>
+        </div>
+        <div class="relative h-48 flex items-center justify-center">
+            @if (Model.AidTypeCounts.Any())
+            {
+                <canvas id="aidPieChart"></canvas>
+            }
+            else
+            {
+                <div class="text-center text-slate-400 dark:text-slate-500 py-8">
+                    <span class="material-symbols-outlined text-4xl block mb-2">donut_large</span>
+                    <p class="text-sm italic">No approved aid yet</p>
                 </div>
-                <span class="text-xs font-bold @(bar.Active ? "text-primary" : "text-slate-400")">@bar.Month</span>
-            </div>
-        }
+            }
+        </div>
     </div>
 </div>
 
@@ -122,7 +129,8 @@
             <h3 class="text-lg font-bold text-text-main dark:text-white">Recent System Movements</h3>
             <p class="text-sm text-slate-500 dark:text-slate-400">Last @Model.RecentActivities.Count recorded actions</p>
         </div>
-        <button class="text-sm font-bold text-primary hover:underline underline-offset-4">View All</button>
+        <a asp-controller="Management" asp-action="Index" asp-route-tab="logs"
+           class="text-sm font-bold text-primary hover:underline underline-offset-4">View All</a>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-left">
@@ -181,3 +189,75 @@
         </table>
     </div>
 </div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        // --- Bar Chart: Monthly Donations ---
+        const barCtx = document.getElementById('donationBarChart');
+        if (barCtx) {
+            const monthLabels = @Html.Raw(monthLabelsJson);
+            const monthData   = @Html.Raw(monthDataJson);
+
+            new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: monthLabels,
+                    datasets: [{
+                        label: 'Donations (₺)',
+                        data: monthData,
+                        backgroundColor: monthData.map((_, i) =>
+                            i === monthData.length - 1 ? '#A82323' : 'rgba(168,35,35,0.25)'),
+                        borderRadius: 6,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 } } },
+                        y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 },
+                            callback: v => v.toLocaleString('tr-TR') + ' ₺' } }
+                    }
+                }
+            });
+        }
+
+        // --- Pie Chart: Aid Type Distribution ---
+        const pieCtx = document.getElementById('aidPieChart');
+        if (pieCtx) {
+            const aidLabels = @Html.Raw(aidLabelsJson);
+            const aidData   = @Html.Raw(aidDataJson);
+            const pieColors = ['#A82323','#6D9E51','#3B82F6','#F59E0B','#8B5CF6','#EC4899'];
+
+            new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: aidLabels,
+                    datasets: [{
+                        data: aidData,
+                        backgroundColor: pieColors.slice(0, aidLabels.length),
+                        borderWidth: 2,
+                        borderColor: isDark ? '#0F172A' : '#F2F2E5'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: textColor, font: { size: 11 }, padding: 12 }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+}

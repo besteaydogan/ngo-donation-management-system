@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NgoDonation.Core.Entities;
 using NgoDonation.Data;
+using NgoDonation.Services.Interfaces;
 using NgoDonation.Web.Models;
 using System.Security.Claims;
 
@@ -12,10 +13,14 @@ namespace NgoDonation.Web.Controllers;
 public class AidController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly ISmsService _smsService;
+    private readonly IEmailService _emailService;
 
-    public AidController(AppDbContext context)
+    public AidController(AppDbContext context, ISmsService smsService, IEmailService emailService)
     {
         _context = context;
+        _smsService = smsService;
+        _emailService = emailService;
     }
 
     // GET /Aid
@@ -56,6 +61,7 @@ public class AidController : Controller
     // POST: /Aid/QuickAddBeneficiary  (AJAX – returns JSON)
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> QuickAddBeneficiary(string fullName, string phone, string address)
     {
         if (string.IsNullOrWhiteSpace(fullName))
@@ -85,6 +91,7 @@ public class AidController : Controller
     // POST /Aid/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Create(CreateAidViewModel model)
     {
         if (model.BeneficiaryId == 0 || string.IsNullOrWhiteSpace(model.AidType))
@@ -149,12 +156,38 @@ public class AidController : Controller
     [Authorize(Roles = "SystemAdmin")]
     public async Task<IActionResult> Approve(int id)
     {
-        var aid = await _context.AidDistributions.FindAsync(id);
+        var aid = await _context.AidDistributions
+            .Include(a => a.Beneficiary)
+            .FirstOrDefaultAsync(a => a.AidId == id);
+
         if (aid != null)
         {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value;
+            int userId = int.TryParse(userIdClaim, out int uid) ? uid : 1;
+
             aid.IsApproved = true;
+
+            // ── FinancialLedger: Expense record ────────────────────────────────
+            _context.FinancialLedgers.Add(new FinancialLedger
+            {
+                TransactionType = TransactionType.Expense,
+                Amount = aid.Quantity,
+                Date = DateTime.UtcNow,
+                Description = $"Aid approved: {aid.AidType} × {aid.Quantity} for {aid.Beneficiary?.FullName ?? $"#{aid.BeneficiaryId}"}",
+                UserId = userId
+            });
+
             await _context.SaveChangesAsync();
-            TempData["Success"] = "Aid request approved successfully.";
+
+            // ── SMS notification to beneficiary ───────────────────────────────
+            var phone = aid.Beneficiary?.Phone;
+            if (!string.IsNullOrWhiteSpace(phone))
+            {
+                await _smsService.SendAsync(phone,
+                    $"Sayın {aid.Beneficiary!.FullName}, yardım talebiniz ({aid.AidType} x{aid.Quantity}) onaylandı. İyi günler dileriz.");
+            }
+
+            TempData["Success"] = "Aid request approved. FinancialLedger Expense recorded.";
         }
         return RedirectToAction(nameof(Pending));
     }
@@ -165,11 +198,26 @@ public class AidController : Controller
     [Authorize(Roles = "SystemAdmin")]
     public async Task<IActionResult> Reject(int id)
     {
-        var aid = await _context.AidDistributions.FindAsync(id);
+        var aid = await _context.AidDistributions
+            .Include(a => a.Beneficiary)
+            .FirstOrDefaultAsync(a => a.AidId == id);
+
         if (aid != null)
         {
+            var phone = aid.Beneficiary?.Phone;
+            var beneficiaryName = aid.Beneficiary?.FullName ?? "Beneficiary";
+            var aidType = aid.AidType;
+
             _context.AidDistributions.Remove(aid);
             await _context.SaveChangesAsync();
+
+            // ── SMS notification to beneficiary ───────────────────────────────
+            if (!string.IsNullOrWhiteSpace(phone))
+            {
+                await _smsService.SendAsync(phone,
+                    $"Sayın {beneficiaryName}, {aidType} talebiniz bu dönem için karşılanamadı. Anlayışınız için teşekkür ederiz.");
+            }
+
             TempData["Info"] = "Aid request rejected and removed.";
         }
         return RedirectToAction(nameof(Pending));

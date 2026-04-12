@@ -79,8 +79,11 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Password</label>
-                        <input type="password" name="password" placeholder="Min. 6 characters"
+                        <input type="password" name="password" id="newUserPassword" placeholder="Min. 8 chars, A-z, 0-9, special"
+                               pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[!@@#$%^&amp;*]).{8,}"
+                               title="At least 8 characters including uppercase, lowercase, number, and special character"
                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+                        <p class="text-xs text-slate-400 mt-1">Must include: Uppercase, Lowercase, Number, Special char (!@@#$%)</p>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Role</label>
@@ -221,3 +224,57 @@
     }
 
 </div>
+
+@* ── Real-time password strength validation ─────────────────────────────── *@
+<script>
+(function () {
+    const input = document.getElementById('newUserPassword');
+    if (!input) return;
+
+    // Create strength bar elements
+    const wrapper = input.closest('div');
+    const bar = document.createElement('div');
+    bar.className = 'mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden';
+    const fill = document.createElement('div');
+    fill.className = 'h-full rounded-full transition-all duration-300';
+    bar.appendChild(fill);
+
+    const label = document.createElement('p');
+    label.className = 'text-xs mt-1 font-semibold transition-colors';
+
+    // Insert after the hint text
+    const hint = wrapper.querySelector('p.text-xs');
+    if (hint) {
+        hint.after(bar);
+        bar.after(label);
+    }
+
+    function checkStrength(val) {
+        let score = 0;
+        if (val.length >= 8)                    score++;
+        if (/[A-Z]/.test(val))                  score++;
+        if (/[a-z]/.test(val))                  score++;
+        if (/\d/.test(val))                     score++;
+        if (/[!@@#$%^&*()_+\-=\[\]{}|;',./]/.test(val)) score++;
+        return score;
+    }
+
+    const configs = [
+        { width: '0%',   color: 'bg-slate-300', text: '',          textColor: 'text-slate-400' },
+        { width: '20%',  color: 'bg-red-500',   text: 'Very Weak', textColor: 'text-red-500' },
+        { width: '40%',  color: 'bg-orange-500', text: 'Weak',     textColor: 'text-orange-500' },
+        { width: '60%',  color: 'bg-amber-500', text: 'Fair',      textColor: 'text-amber-500' },
+        { width: '80%',  color: 'bg-blue-500',  text: 'Strong',    textColor: 'text-blue-500' },
+        { width: '100%', color: 'bg-emerald-500', text: '✓ Very Strong', textColor: 'text-emerald-600' },
+    ];
+
+    input.addEventListener('input', function () {
+        const score = checkStrength(this.value);
+        const cfg = configs[score];
+        fill.className = 'h-full rounded-full transition-all duration-300 ' + cfg.color;
+        fill.style.width = cfg.width;
+        label.className = 'text-xs mt-1 font-semibold transition-colors ' + cfg.textColor;
+        label.textContent = cfg.text;
+    });
+})();
+</script>

@@ -3,7 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NgoDonation.Core.Entities;
 using NgoDonation.Data;
+using NgoDonation.Services.Implementations;
 using NgoDonation.Web.Models;
+using OfficeOpenXml;
+using OfficeOpenXml.Style;
+using System.Drawing;
 using System.Security.Claims;
 
 namespace NgoDonation.Web.Controllers;
@@ -13,16 +17,19 @@ public class DonationController : Controller
 {
     private readonly AppDbContext _context;
     private readonly IWebHostEnvironment _env;
+    private readonly ICurrencyService _currencyService;
 
-    public DonationController(AppDbContext context, IWebHostEnvironment env)
+    public DonationController(AppDbContext context, IWebHostEnvironment env, ICurrencyService currencyService)
     {
         _context = context;
         _env = env;
+        _currencyService = currencyService;
     }
 
     // POST: /Donation/QuickAddDonor  (AJAX – returns JSON)
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> QuickAddDonor(string fullName, string phone)
     {
         if (string.IsNullOrWhiteSpace(fullName))
@@ -95,7 +102,8 @@ public class DonationController : Controller
         var model = new CreateDonationViewModel
         {
             Donors = await _context.Donors.OrderBy(d => d.FullName).ToListAsync(),
-            Date = DateTime.Today
+            Date = DateTime.Today,
+            Currencies = new List<string> { "TRY", "USD", "EUR", "GBP" }
         };
         return View(model);
     }
@@ -103,12 +111,14 @@ public class DonationController : Controller
     // POST: /Donation/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Create(CreateDonationViewModel model)
     {
         if (model.DonorId == 0 || model.Amount <= 0)
         {
             ModelState.AddModelError("", "Please select a donor and enter a valid amount.");
             model.Donors = await _context.Donors.OrderBy(d => d.FullName).ToListAsync();
+            model.Currencies = new List<string> { "TRY", "USD", "EUR", "GBP" };
             return View(model);
         }
 
@@ -129,12 +139,15 @@ public class DonationController : Controller
             var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value;
             int userId = int.TryParse(userIdClaim, out int uid) ? uid : 1;
 
-            // Convert to UTC — PostgreSQL requires UTC timestamps
+            // Currency conversion via TCMB
+            string currency = model.Currency ?? "TRY";
+            decimal amountInTry = await _currencyService.ConvertToTryAsync(model.Amount, currency);
+
             var dateUtc = DateTime.SpecifyKind(model.Date == default ? DateTime.Today : model.Date, DateTimeKind.Utc);
 
             var donation = new Donation
             {
-                Amount = model.Amount,
+                Amount = amountInTry,
                 Date = dateUtc,
                 DonorId = model.DonorId,
                 UserId = userId,
@@ -142,19 +155,101 @@ public class DonationController : Controller
             };
 
             _context.Donations.Add(donation);
+
+            // Record in FinancialLedger as Income
+            _context.FinancialLedgers.Add(new FinancialLedger
+            {
+                TransactionType = TransactionType.Income,
+                Amount = amountInTry,
+                Date = dateUtc,
+                Description = $"Donation from donor #{model.DonorId}" + (currency != "TRY" ? $" ({model.Amount} {currency})" : ""),
+                UserId = userId
+            });
+
             await _context.SaveChangesAsync();
 
-            TempData["Success"] = $"Donation of {donation.Amount:N0} ₺ recorded successfully.";
+            TempData["Success"] = $"Donation of {amountInTry:N0} ₺ recorded successfully." +
+                (currency != "TRY" ? $" (Converted from {model.Amount} {currency})" : "");
             return RedirectToAction(nameof(Details), new { id = donation.DonationId });
         }
         catch (Exception ex)
         {
             ModelState.AddModelError("", $"Save failed: {ex.InnerException?.Message ?? ex.Message}");
             model.Donors = await _context.Donors.OrderBy(d => d.FullName).ToListAsync();
+            model.Currencies = new List<string> { "TRY", "USD", "EUR", "GBP" };
             return View(model);
         }
     }
 
+    // GET: /Donation/ExportExcel
+    [Authorize(Roles = "SystemAdmin,Auditor")]
+    public async Task<IActionResult> ExportExcel(string? from, string? to)
+    {
+        ExcelPackage.License.SetNonCommercialOrganization("NGO Donation System");
+
+        var query = _context.Donations
+            .Include(d => d.Donor)
+            .Include(d => d.User)
+            .AsQueryable();
+
+        if (DateTime.TryParse(from, out var fromDate))
+            query = query.Where(d => d.Date >= fromDate.ToUniversalTime());
+        if (DateTime.TryParse(to, out var toDate))
+            query = query.Where(d => d.Date <= toDate.AddDays(1).ToUniversalTime());
+
+        var donations = await query.OrderByDescending(d => d.Date).ToListAsync();
+
+        using var package = new ExcelPackage();
+        var ws = package.Workbook.Worksheets.Add("Donations");
+
+        // Header row style
+        ws.Row(1).Height = 20;
+        var headerRange = ws.Cells[1, 1, 1, 6];
+        headerRange.Style.Font.Bold = true;
+        headerRange.Style.Fill.PatternType = ExcelFillStyle.Solid;
+        headerRange.Style.Fill.BackgroundColor.SetColor(Color.FromArgb(168, 35, 35)); // #A82323
+        headerRange.Style.Font.Color.SetColor(Color.White);
+
+        ws.Cells[1, 1].Value = "ID";
+        ws.Cells[1, 2].Value = "Donor";
+        ws.Cells[1, 3].Value = "Amount (₺)";
+        ws.Cells[1, 4].Value = "Date";
+        ws.Cells[1, 5].Value = "Recorded By";
+        ws.Cells[1, 6].Value = "Receipt";
+
+        for (int i = 0; i < donations.Count; i++)
+        {
+            int row = i + 2;
+            var d = donations[i];
+            ws.Cells[row, 1].Value = d.DonationId;
+            ws.Cells[row, 2].Value = d.Donor?.FullName ?? "-";
+            ws.Cells[row, 3].Value = d.Amount;
+            ws.Cells[row, 3].Style.Numberformat.Format = "#,##0.00";
+            ws.Cells[row, 4].Value = d.Date.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+            ws.Cells[row, 5].Value = d.User?.FullName ?? "-";
+            ws.Cells[row, 6].Value = d.ReceiptPath != null ? "Yes" : "No";
+
+            if (i % 2 == 1)
+            {
+                ws.Cells[row, 1, row, 6].Style.Fill.PatternType = ExcelFillStyle.Solid;
+                ws.Cells[row, 1, row, 6].Style.Fill.BackgroundColor.SetColor(Color.FromArgb(242, 242, 229));
+            }
+        }
+
+        // Summary row
+        int sumRow = donations.Count + 2;
+        ws.Cells[sumRow, 2].Value = "TOTAL";
+        ws.Cells[sumRow, 2].Style.Font.Bold = true;
+        ws.Cells[sumRow, 3].Formula = $"SUM(C2:C{donations.Count + 1})";
+        ws.Cells[sumRow, 3].Style.Font.Bold = true;
+        ws.Cells[sumRow, 3].Style.Numberformat.Format = "#,##0.00";
+
+        ws.Cells[ws.Dimension.Address].AutoFitColumns();
+
+        var bytes = package.GetAsByteArray();
+        var fileName = $"donations_{DateTime.Now:yyyyMMdd}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
 
     // POST: /Donation/Delete/5
     [HttpPost, ActionName("Delete")]

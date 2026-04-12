@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NgoDonation.Core.Interfaces;
 using NgoDonation.Data;
 using NgoDonation.Data.Repositories;
+using NgoDonation.Services.BackgroundJobs;
 using NgoDonation.Services.Implementations;
 using NgoDonation.Services.Interfaces;
 
@@ -19,9 +20,19 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IDonationService, DonationService>();
 builder.Services.AddScoped<IAidDistributionService, AidDistributionService>();
 
-// We need a simple IUserSession implementation
+// Session & HTTP context
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IUserSession, UserSession>();
+
+// TCMB Currency Service (HttpClient registered)
+builder.Services.AddHttpClient<ICurrencyService, CurrencyService>();
+
+// Notification Services (Mock — swap with real provider by replacing implementation)
+builder.Services.AddScoped<ISmsService, MockSmsService>();
+builder.Services.AddScoped<IEmailService, MockEmailService>();
+
+// Nightly Database Backup (BackgroundService)
+builder.Services.AddHostedService<DatabaseBackupService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -37,7 +48,6 @@ var app = builder.Build();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 

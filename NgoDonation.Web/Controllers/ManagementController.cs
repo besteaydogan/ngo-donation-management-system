@@ -67,6 +67,13 @@ public class ManagementController : Controller
             return RedirectToAction("Index", new { tab = "users" });
         }
 
+        // Password strength policy
+        if (string.IsNullOrWhiteSpace(password) || !NgoDonation.Services.Implementations.AuthService.IsPasswordStrong(password))
+        {
+            TempData["UserError"] = "Password must be at least 8 characters and include uppercase, lowercase, number, and special character (!@#$%...)";
+            return RedirectToAction("Index", new { tab = "users" });
+        }
+
         if (await _context.Users.AnyAsync(u => u.Email == email))
         {
             TempData["UserError"] = $"Email '{email}' is already in use.";
