@@ -1,0 +1,237 @@
+@model NgoDonation.Web.Models.EditDonationViewModel
+@{
+    ViewData["Title"] = "Update Donation";
+}
+
+<!-- Breadcrumb -->
+<nav class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-6">
+    <a asp-controller="Donation" asp-action="Index" class="hover:text-primary transition-colors font-medium">Donations</a>
+    <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+    <span class="text-text-main dark:text-white font-semibold">Edit Donation #@Model.DonationId</span>
+</nav>
+
+<!-- Header -->
+<div class="mb-8 flex items-start justify-between">
+    <div>
+        <h2 class="text-2xl font-bold tracking-tight text-text-main dark:text-white flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-2xl">edit_document</span>
+            Edit Donation
+        </h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Update the details of this donation.</p>
+    </div>
+    <a asp-controller="Donation" asp-action="Index"
+       class="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span> Back to List
+    </a>
+</div>
+
+<div class="max-w-2xl mx-auto">
+    <div class="bg-card-bg dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- Card Header -->
+        <div class="flex items-center gap-3 px-8 py-5 bg-primary/5 dark:bg-primary/10 border-b border-slate-200 dark:border-slate-800">
+            <div class="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+                <span class="material-symbols-outlined text-primary text-xl">add_box</span>
+            </div>
+            <div>
+                <p class="text-sm font-bold text-text-main dark:text-white">Donation Entry Form</p>
+                <p class="text-xs text-slate-500">Entries are automatically reflected in system reports</p>
+            </div>
+        </div>
+
+        <div class="p-8">
+            <form asp-controller="Donation" asp-action="Edit" method="post" enctype="multipart/form-data" class="space-y-6">
+                <input type="hidden" asp-for="DonationId" />
+                <!-- Donor -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-text-main dark:text-slate-300">
+                        Donor <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <span class="material-symbols-outlined text-lg">person</span>
+                        </div>
+                        <select id="DonorId" name="DonorId" asp-for="DonorId"
+                                class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-4 text-sm text-text-main dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none">
+                            <option value="">Select a donor...</option>
+                            @foreach (var donor in Model.Donors)
+                            {
+                                <option value="@donor.DonorId">@donor.FullName @(!string.IsNullOrEmpty(donor.Phone) ? $"— {donor.Phone}" : "")</option>
+                            }
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                            <span class="material-symbols-outlined text-lg">expand_more</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Add Donor -->
+                    <button type="button" id="toggleNewDonor"
+                            class="flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary/80 transition-colors mt-1">
+                        <span class="material-symbols-outlined text-sm">person_add</span>
+                        Can't find donor? Add new one
+                    </button>
+                    <div id="newDonorPanel" class="hidden mt-3 p-4 bg-primary/5 dark:bg-primary/10 border border-primary/20 rounded-xl space-y-3">
+                        <p class="text-xs font-bold text-primary uppercase tracking-wider">Quick Add Donor</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input id="newDonorName" type="text" placeholder="Full name *"
+                                   class="rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+                            <input id="newDonorPhone" type="tel" placeholder="Phone (optional)"
+                                   class="rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="saveDonorBtn"
+                                    class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors">
+                                <span class="material-symbols-outlined text-sm">save</span> Add Donor
+                            </button>
+                            <span id="donorMsg" class="text-xs text-slate-400"></span>
+                        </div>
+                    </div>
+                    <span asp-validation-for="DonorId" class="text-xs text-red-500"></span>
+                </div>
+
+
+                <!-- Amount + Currency + Date -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                    <div class="space-y-2">
+                        <label asp-for="Amount" class="block text-sm font-semibold text-text-main dark:text-slate-300">
+                            Amount <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <span class="material-symbols-outlined text-lg">paid</span>
+                            </div>
+                            <input asp-for="Amount" type="number" step="0.01" min="0"
+                                   class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-4 text-sm text-text-main dark:text-white placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                                   placeholder="0.00" />
+                        </div>
+                        <span asp-validation-for="Amount" class="text-xs text-red-500"></span>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-text-main dark:text-slate-300">
+                            Currency
+                        </label>
+                        <div class="relative">
+                            <select asp-for="Currency" name="Currency"
+                                    class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 px-4 text-sm text-text-main dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all appearance-none">
+                                @foreach (var c in Model.Currencies)
+                                {
+                                    <option value="@c" selected="@(c == "TRY")">@c</option>
+                                }
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400">
+                                <span class="material-symbols-outlined text-lg">expand_more</span>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400">Auto-converted via TCMB</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label asp-for="Date" class="block text-sm font-semibold text-text-main dark:text-slate-300">
+                            Date <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <span class="material-symbols-outlined text-lg">calendar_today</span>
+                            </div>
+                            <input asp-for="Date" type="date"
+                                   class="block w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 py-3 pl-10 pr-4 text-sm text-text-main dark:text-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                        </div>
+                        <span asp-validation-for="Date" class="text-xs text-red-500"></span>
+                    </div>
+                </div>
+
+                <!-- Receipt Upload -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-text-main dark:text-slate-300">Receipt (optional)</label>
+                    <label for="receiptFile"
+                           class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer hover:border-primary dark:hover:border-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all group">
+                        <span class="material-symbols-outlined text-slate-400 group-hover:text-primary text-3xl mb-2 transition-colors">cloud_upload</span>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 text-center">
+                            <span class="font-semibold text-primary">Click to upload</span> or drag and drop
+                        </p>
+                        <p class="text-xs text-slate-400 mt-1">PDF, JPG, PNG (Max. 5MB)</p>
+                    </label>
+                    <input asp-for="Receipt" id="receiptFile" type="file" accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="showFileName(this)" />
+                    <div id="fileName" class="hidden items-center gap-2 mt-2 text-xs text-emerald-600 font-medium">
+                        <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                        <span id="fileNameText"></span>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col-reverse sm:flex-row items-center justify-end gap-3">
+                    <a asp-controller="Donation" asp-action="Index"
+                       class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-semibold text-text-main dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">close</span> Cancel
+                    </a>
+                    <button type="submit"
+                            class="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-2.5 rounded-lg bg-primary text-white text-sm font-bold shadow-sm shadow-primary/25 hover:bg-primary/90 focus:ring-4 focus:ring-primary/30 transition-all">
+                        <span class="material-symbols-outlined text-[16px]">save</span> Update Donation
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Info note -->
+    <p class="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+        Donation entries are automatically reflected in system reports and audit logs.
+    </p>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // File upload display
+        function showFileName(input) {
+            if (input.files && input.files[0]) {
+                document.getElementById('fileName').classList.remove('hidden');
+                document.getElementById('fileName').classList.add('flex');
+                document.getElementById('fileNameText').textContent = input.files[0].name;
+            }
+        }
+
+        // Quick Add Donor toggle
+        document.getElementById('toggleNewDonor').addEventListener('click', function () {
+            const panel = document.getElementById('newDonorPanel');
+            panel.classList.toggle('hidden');
+            this.querySelector('span.material-symbols-outlined').textContent =
+                panel.classList.contains('hidden') ? 'person_add' : 'close';
+        });
+
+        // Quick Add Donor AJAX
+        document.getElementById('saveDonorBtn').addEventListener('click', async function () {
+            const name = document.getElementById('newDonorName').value.trim();
+            const phone = document.getElementById('newDonorPhone').value.trim();
+            const msg = document.getElementById('donorMsg');
+
+            if (!name) { msg.textContent = 'Name is required.'; msg.className = 'text-xs text-red-500'; return; }
+
+            msg.textContent = 'Saving...'; msg.className = 'text-xs text-slate-400';
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const res = await fetch('/Donation/QuickAddDonor', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `fullName=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone)}&__RequestVerificationToken=${encodeURIComponent(token)}`
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                const select = document.getElementById('DonorId');
+                const opt = new Option(`${data.name}${phone ? ' — ' + phone : ''}`, data.id, true, true);
+                select.add(opt);
+                select.value = data.id;
+                document.getElementById('newDonorPanel').classList.add('hidden');
+                document.getElementById('newDonorName').value = '';
+                document.getElementById('newDonorPhone').value = '';
+                msg.textContent = '✓ Donor added and selected!';
+                msg.className = 'text-xs text-emerald-600 font-semibold';
+                setTimeout(() => msg.textContent = '', 3000);
+            } else {
+                msg.textContent = data.message ?? 'Error saving donor.';
+                msg.className = 'text-xs text-red-500';
+            }
+        });
+    </script>
+}

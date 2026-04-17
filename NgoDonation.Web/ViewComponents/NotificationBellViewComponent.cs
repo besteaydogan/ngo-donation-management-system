@@ -13,6 +13,7 @@ public class NotificationItem
     public string Body { get; set; } = "";
     public string Time { get; set; } = "";
     public bool IsRead { get; set; }
+    public string Url { get; set; } = "#";
 }
 
 public class NotificationBellViewModel
@@ -48,7 +49,8 @@ public class NotificationBellViewComponent : ViewComponent
                 Title = "Pending Aid Approvals",
                 Body = $"{pendingAid} aid request{(pendingAid > 1 ? "s" : "")} waiting for admin approval.",
                 Time = "Now",
-                IsRead = false
+                IsRead = false,
+                Url = "/Aid/Pending"
             });
         }
 
@@ -66,7 +68,8 @@ public class NotificationBellViewComponent : ViewComponent
                 Title = "Critical Stock Alert",
                 Body = $"{lowStock} inventory item{(lowStock > 1 ? "s" : "")} below minimum threshold.",
                 Time = "Now",
-                IsRead = false
+                IsRead = false,
+                Url = "/Stock"
             });
         }
 
@@ -85,7 +88,8 @@ public class NotificationBellViewComponent : ViewComponent
                 Title = "Recent Donations",
                 Body = $"{recentDonations} new donation{(recentDonations > 1 ? "s" : "")} recorded in the last 24 hours.",
                 Time = "24h",
-                IsRead = true
+                IsRead = true,
+                Url = "/Donation"
             });
         }
 
@@ -104,7 +108,8 @@ public class NotificationBellViewComponent : ViewComponent
                 Title = "New Users Added",
                 Body = $"{recentLogs} new user account{(recentLogs > 1 ? "s" : "")} created this week.",
                 Time = "7d",
-                IsRead = true
+                IsRead = true,
+                Url = "/Management?tab=users"
             });
         }
 

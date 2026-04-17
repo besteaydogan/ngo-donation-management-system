@@ -46,6 +46,7 @@ public class DonationController : Controller
     }
 
     // GET: /Donation
+    [Authorize(Roles = "SystemAdmin,Volunteer,Auditor")]
     public async Task<IActionResult> Index(string? q, int page = 1)
     {
         const int pageSize = 10;
@@ -84,6 +85,7 @@ public class DonationController : Controller
     }
 
     // GET: /Donation/Details/5
+    [Authorize(Roles = "SystemAdmin,Auditor")]
     public async Task<IActionResult> Details(int id)
     {
         var donation = await _context.Donations
@@ -97,6 +99,7 @@ public class DonationController : Controller
     }
 
     // GET: /Donation/Create
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Create()
     {
         var model = new CreateDonationViewModel
@@ -165,6 +168,13 @@ public class DonationController : Controller
                 Description = $"Donation from donor #{model.DonorId}" + (currency != "TRY" ? $" ({model.Amount} {currency})" : ""),
                 UserId = userId
             });
+
+            // Also keep the Cash inventory stock updated so it shows up in Stock page
+            var cashItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName.ToLower() == "cash");
+            if (cashItem != null)
+            {
+                cashItem.CurrentStock += (int)amountInTry;
+            }
 
             await _context.SaveChangesAsync();
 
@@ -251,10 +261,99 @@ public class DonationController : Controller
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
     }
 
+    // GET: /Donation/Edit/5
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var donation = await _context.Donations.FindAsync(id);
+        if (donation == null) return NotFound();
+
+        var model = new EditDonationViewModel
+        {
+            DonationId = donation.DonationId,
+            DonorId = donation.DonorId,
+            Amount = donation.Amount,
+            Date = donation.Date.ToLocalTime(), // map cleanly for the form
+            Donors = await _context.Donors.OrderBy(d => d.FullName).ToListAsync()
+        };
+
+        return View(model);
+    }
+
+    // POST: /Donation/Edit/5
+    [HttpPost, ActionName("Edit")]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
+    public async Task<IActionResult> EditPost(int id, EditDonationViewModel model)
+    {
+        if (id != model.DonationId) return BadRequest();
+
+        if (model.DonorId == 0 || model.Amount <= 0)
+        {
+            ModelState.AddModelError("", "Please select a donor and enter a valid amount.");
+            model.Donors = await _context.Donors.OrderBy(d => d.FullName).ToListAsync();
+            return View(model);
+        }
+
+        var donation = await _context.Donations.FindAsync(id);
+        if (donation == null) return NotFound();
+
+        try
+        {
+            var oldAmount = donation.Amount;
+            
+            string currency = model.Currency ?? "TRY";
+            decimal amountInTry = await _currencyService.ConvertToTryAsync(model.Amount, currency);
+
+            var dateUtc = DateTime.SpecifyKind(model.Date == default ? donation.Date : model.Date, DateTimeKind.Utc);
+
+            donation.DonorId = model.DonorId;
+            donation.Amount = amountInTry;
+            donation.Date = dateUtc;
+
+            // Handle Receipt upload
+            if (model.Receipt != null && model.Receipt.Length > 0)
+            {
+                var uploadFolder = Path.Combine(_env.WebRootPath, "uploads", "receipts");
+                Directory.CreateDirectory(uploadFolder);
+                var fileName = $"{Guid.NewGuid()}{Path.GetExtension(model.Receipt.FileName)}";
+                var filePath = Path.Combine(uploadFolder, fileName);
+                using var stream = new FileStream(filePath, FileMode.Create);
+                await model.Receipt.CopyToAsync(stream);
+                donation.ReceiptPath = $"/uploads/receipts/{fileName}";
+            }
+
+            // Update FinancialLedger
+            var ledgerEntry = await _context.FinancialLedgers.FirstOrDefaultAsync(f => f.Date == donation.Date && f.Amount == oldAmount && f.TransactionType == TransactionType.Income);
+            if (ledgerEntry != null)
+            {
+                ledgerEntry.Amount = amountInTry;
+                ledgerEntry.Date = dateUtc;
+            }
+
+            // Update Cash Inventory
+            var cashItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName.ToLower() == "cash");
+            if (cashItem != null)
+            {
+                cashItem.CurrentStock = cashItem.CurrentStock - (int)oldAmount + (int)amountInTry;
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Donation updated successfully.";
+            return RedirectToAction(nameof(Details), new { id = donation.DonationId });
+        }
+        catch (Exception ex)
+        {
+            ModelState.AddModelError("", $"Update failed: {ex.Message}");
+            model.Donors = await _context.Donors.OrderBy(d => d.FullName).ToListAsync();
+            return View(model);
+        }
+    }
+
     // POST: /Donation/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "SystemAdmin")]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         var donation = await _context.Donations.FindAsync(id);

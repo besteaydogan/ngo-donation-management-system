@@ -24,6 +24,7 @@ public class AidController : Controller
     }
 
     // GET /Aid
+    [Authorize(Roles = "SystemAdmin,Volunteer,Auditor")]
     public async Task<IActionResult> Index(string? q, int page = 1)
     {
         const int pageSize = 10;
@@ -79,6 +80,7 @@ public class AidController : Controller
     }
 
     // GET /Aid/Create
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Create()
     {
         return View(new CreateAidViewModel
@@ -134,6 +136,7 @@ public class AidController : Controller
     }
 
     // GET /Aid/Pending
+    [Authorize(Roles = "SystemAdmin,Volunteer,Auditor")]
     public async Task<IActionResult> Pending()
     {
         var pending = await _context.AidDistributions
@@ -153,7 +156,7 @@ public class AidController : Controller
     // POST /Aid/Approve/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "SystemAdmin")]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Approve(int id)
     {
         var aid = await _context.AidDistributions
@@ -162,20 +165,40 @@ public class AidController : Controller
 
         if (aid != null)
         {
+            // Map "Cash Aid" to "Cash" for default seeded items, otherwise use exact match
+            var inventoryItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName == aid.AidType || (aid.AidType == "Cash Aid" && i.ItemName == "Cash"));
+            
+            if (inventoryItem == null)
+            {
+                TempData["Error"] = $"No stock item named '{aid.AidType}' was found. Please add it in the Stock module.";
+                return RedirectToAction(nameof(Pending));
+            }
+            
+            if (inventoryItem.CurrentStock < aid.Quantity)
+            {
+                TempData["Error"] = $"Insufficient stock for '{aid.AidType}': available {inventoryItem.CurrentStock}, requested {aid.Quantity}.";
+                return RedirectToAction(nameof(Pending));
+            }
+
             var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value;
             int userId = int.TryParse(userIdClaim, out int uid) ? uid : 1;
 
             aid.IsApproved = true;
+            inventoryItem.CurrentStock -= (int)aid.Quantity;
 
-            // ── FinancialLedger: Expense record ────────────────────────────────
-            _context.FinancialLedgers.Add(new FinancialLedger
+            // ── FinancialLedger: Expense record ONLY FOR CASH ─────────────────
+            // Distributing physical goods shouldn't be recorded as financial expense
+            if (inventoryItem.ItemName.ToLower() == "cash")
             {
-                TransactionType = TransactionType.Expense,
-                Amount = aid.Quantity,
-                Date = DateTime.UtcNow,
-                Description = $"Aid approved: {aid.AidType} × {aid.Quantity} for {aid.Beneficiary?.FullName ?? $"#{aid.BeneficiaryId}"}",
-                UserId = userId
-            });
+                _context.FinancialLedgers.Add(new FinancialLedger
+                {
+                    TransactionType = TransactionType.Expense,
+                    Amount = aid.Quantity,
+                    Date = DateTime.UtcNow,
+                    Description = $"Aid approved: {aid.AidType} × {aid.Quantity} for {aid.Beneficiary?.FullName ?? $"#{aid.BeneficiaryId}"}",
+                    UserId = userId
+                });
+            }
 
             await _context.SaveChangesAsync();
 
@@ -184,7 +207,7 @@ public class AidController : Controller
             if (!string.IsNullOrWhiteSpace(phone))
             {
                 await _smsService.SendAsync(phone,
-                    $"Sayın {aid.Beneficiary!.FullName}, yardım talebiniz ({aid.AidType} x{aid.Quantity}) onaylandı. İyi günler dileriz.");
+                    $"Dear {aid.Beneficiary!.FullName}, your aid request ({aid.AidType} x{aid.Quantity}) has been approved. Best regards.");
             }
 
             TempData["Success"] = "Aid request approved. FinancialLedger Expense recorded.";
@@ -195,7 +218,7 @@ public class AidController : Controller
     // POST /Aid/Reject/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "SystemAdmin")]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Reject(int id)
     {
         var aid = await _context.AidDistributions
@@ -215,7 +238,7 @@ public class AidController : Controller
             if (!string.IsNullOrWhiteSpace(phone))
             {
                 await _smsService.SendAsync(phone,
-                    $"Sayın {beneficiaryName}, {aidType} talebiniz bu dönem için karşılanamadı. Anlayışınız için teşekkür ederiz.");
+                    $"Dear {beneficiaryName}, your {aidType} request could not be fulfilled at this time. Thank you for your understanding.");
             }
 
             TempData["Info"] = "Aid request rejected and removed.";

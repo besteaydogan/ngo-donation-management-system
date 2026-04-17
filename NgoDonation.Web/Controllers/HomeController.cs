@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NgoDonation.Core.Entities;
 using NgoDonation.Data;
 using NgoDonation.Web.Models;
 using System.Diagnostics;
@@ -20,8 +21,14 @@ public class HomeController : Controller
     public async Task<IActionResult> Index()
     {
         // KPI Cards
-        var cashItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName.ToLower() == "cash");
-        decimal totalCash = cashItem?.CurrentStock ?? 0;
+        decimal totalIncome = await _context.Donations.SumAsync(d => d.Amount);
+        
+        // Sum only approved cash-related aid distributions
+        decimal totalExpense = await _context.AidDistributions
+            .Where(a => a.IsApproved && (a.AidType.ToLower() == "cash aid" || a.AidType.ToLower() == "cash"))
+            .SumAsync(a => a.Quantity);
+            
+        decimal totalCash = totalIncome - totalExpense;
 
         var currentMonth = DateTime.UtcNow.Month;
         var currentYear = DateTime.UtcNow.Year;
@@ -32,7 +39,11 @@ public class HomeController : Controller
             .Distinct()
             .CountAsync();
 
-        int activeDonors = await _context.Donors.CountAsync();
+        int activeDonors = await _context.Donations
+            .Select(d => d.DonorId)
+            .Distinct()
+            .CountAsync();
+            
         int pendingRequests = await _context.AidDistributions.CountAsync(a => !a.IsApproved);
 
         var lastMovements = await _context.AuditLogs
@@ -41,24 +52,23 @@ public class HomeController : Controller
             .Take(5)
             .ToListAsync();
 
-        // Chart: Last 6 months donations
-        var sixMonthsAgo = DateTime.UtcNow.AddMonths(-5);
-        var monthStart = new DateTime(sixMonthsAgo.Year, sixMonthsAgo.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var twelveMonthsAgo = DateTime.Now.AddMonths(-11);
+        var monthStart = new DateTime(twelveMonthsAgo.Year, twelveMonthsAgo.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        var monthlyDonationsRaw = await _context.Donations
+        var rawDonations = await _context.Donations
             .Where(d => d.Date >= monthStart)
-            .GroupBy(d => new { d.Date.Year, d.Date.Month })
-            .Select(g => new { g.Key.Year, g.Key.Month, Total = g.Sum(d => d.Amount) })
             .ToListAsync();
 
         var monthLabels = new List<string>();
         var monthlyAmounts = new List<decimal>();
-        for (int i = 5; i >= 0; i--)
+        for (int i = 11; i >= 0; i--)
         {
-            var dt = DateTime.UtcNow.AddMonths(-i);
-            monthLabels.Add(dt.ToString("MMM yyyy"));
-            var monthData = monthlyDonationsRaw.FirstOrDefault(m => m.Year == dt.Year && m.Month == dt.Month);
-            monthlyAmounts.Add(monthData?.Total ?? 0);
+            var dtLocal = DateTime.Now.AddMonths(-i);
+            monthLabels.Add(dtLocal.ToString("MMM yyyy"));
+            var total = rawDonations
+                .Where(d => d.Date.ToLocalTime().Year == dtLocal.Year && d.Date.ToLocalTime().Month == dtLocal.Month)
+                .Sum(d => d.Amount);
+            monthlyAmounts.Add(total);
         }
 
         // Chart: Aid type distribution (approved only)

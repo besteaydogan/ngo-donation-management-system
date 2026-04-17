@@ -9,7 +9,7 @@ using System.Text;
 
 namespace NgoDonation.Web.Controllers;
 
-[Authorize(Roles = "SystemAdmin")]
+[Authorize(Roles = "SystemAdmin,Volunteer,Auditor")]
 public class ManagementController : Controller
 {
     private readonly AppDbContext _context;
@@ -22,14 +22,29 @@ public class ManagementController : Controller
     public async Task<IActionResult> Index(string? tab)
     {
         ViewData["Title"] = "Management";
+        
+        var isSystemAdmin = User.IsInRole("SystemAdmin");
+        if (!isSystemAdmin) 
+        {
+            tab = "logs"; // Auditors can only see logs
+        }
+
         ViewData["ActiveTab"] = tab ?? "users";
 
-        var users = await _context.Users
-            .Include(u => u.Role)
-            .OrderByDescending(u => u.UserId)
-            .ToListAsync();
+        var users = new List<User>();
+        if (isSystemAdmin)
+        {
+            users = await _context.Users
+                .Include(u => u.Role)
+                .OrderByDescending(u => u.UserId)
+                .ToListAsync();
+        }
 
-        var settings = await _context.SystemSettings.ToListAsync();
+        var settings = new List<SystemSetting>();
+        if (isSystemAdmin)
+        {
+            settings = await _context.SystemSettings.ToListAsync();
+        }
 
         var auditLogs = await _context.AuditLogs
             .Include(a => a.User)
@@ -37,7 +52,11 @@ public class ManagementController : Controller
             .Take(20)
             .ToListAsync();
 
-        var roles = await _context.Roles.ToListAsync();
+        var roles = new List<Role>();
+        if (isSystemAdmin)
+        {
+            roles = await _context.Roles.ToListAsync();
+        }
         ViewData["Roles"] = roles;
 
         var model = new ManagementViewModel
@@ -59,6 +78,7 @@ public class ManagementController : Controller
     // POST: Add new user
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> AddUser(string fullName, string email, string password, int roleId)
     {
         if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email))
@@ -80,8 +100,8 @@ public class ManagementController : Controller
             return RedirectToAction("Index", new { tab = "users" });
         }
 
-        // Simple hash (BCrypt would be better in prod — using SHA256 for simplicity)
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password ?? "Admin@123!")));
+        // Password hash using Base64 string to match AuthService
+        var hash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(password ?? "Admin@123!")));
 
         var user = new User
         {
@@ -101,6 +121,7 @@ public class ManagementController : Controller
     // POST: Delete user
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> DeleteUser(int id)
     {
         var user = await _context.Users.FindAsync(id);
@@ -116,6 +137,7 @@ public class ManagementController : Controller
     // POST: Update setting
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> UpdateSetting(string keyName, string keyValue)
     {
         var setting = await _context.SystemSettings.FirstOrDefaultAsync(s => s.KeyName == keyName);

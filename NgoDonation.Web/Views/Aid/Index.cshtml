@@ -27,10 +27,13 @@
            class="flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-2.5 text-sm font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors">
             <span class="material-symbols-outlined text-[18px]">pending_actions</span> Pending Approvals
         </a>
-        <a asp-controller="Aid" asp-action="Create"
-           class="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-primary/25 hover:bg-primary/90 transition-colors">
-            <span class="material-symbols-outlined text-[18px]">add</span> New Aid Entry
-        </a>
+        @if (User.IsInRole("SystemAdmin") || User.IsInRole("Volunteer"))
+        {
+            <a asp-controller="Aid" asp-action="Create"
+               class="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm shadow-primary/25 hover:bg-primary/90 transition-colors">
+                <span class="material-symbols-outlined text-[18px]">add</span> New Aid Entry
+            </a>
+        }
     </div>
 </div>
 
@@ -139,9 +142,12 @@
 </div>
 
 <!-- Mobile FAB -->
-<div class="fixed bottom-8 right-8 md:hidden">
-    <a asp-controller="Aid" asp-action="Create"
-       class="w-14 h-14 bg-primary text-white rounded-full shadow-lg shadow-primary/40 flex items-center justify-center hover:scale-110 transition-transform">
-        <span class="material-symbols-outlined">add</span>
-    </a>
-</div>
+@if (User.IsInRole("SystemAdmin") || User.IsInRole("Volunteer"))
+{
+    <div class="fixed bottom-8 right-8 md:hidden">
+        <a asp-controller="Aid" asp-action="Create"
+           class="w-14 h-14 bg-primary text-white rounded-full shadow-lg shadow-primary/40 flex items-center justify-center hover:scale-110 transition-transform">
+            <span class="material-symbols-outlined">add</span>
+        </a>
+    </div>
+}

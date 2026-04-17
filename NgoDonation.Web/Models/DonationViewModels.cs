@@ -27,3 +27,15 @@ public class CreateDonationViewModel
     public string Currency { get; set; } = "TRY";
     public List<string> Currencies { get; set; } = new() { "TRY", "USD", "EUR", "GBP" };
 }
+
+public class EditDonationViewModel
+{
+    public int DonationId { get; set; }
+    public int DonorId { get; set; }
+    public decimal Amount { get; set; }
+    public DateTime Date { get; set; }
+    public IFormFile? Receipt { get; set; }
+    public string Currency { get; set; } = "TRY";
+    public List<string> Currencies { get; set; } = new() { "TRY", "USD", "EUR", "GBP" };
+    public List<NgoDonation.Core.Entities.Donor> Donors { get; set; } = new List<NgoDonation.Core.Entities.Donor>();
+}

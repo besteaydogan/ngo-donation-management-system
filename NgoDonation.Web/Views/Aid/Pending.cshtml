@@ -43,6 +43,12 @@
         <span class="material-symbols-outlined text-lg">check_circle</span>@TempData["Success"]
     </div>
 }
+@if (TempData["Error"] != null)
+{
+    <div class="mb-6 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-5 py-3 text-sm text-red-700 dark:text-red-400 font-semibold flex items-center gap-2">
+        <span class="material-symbols-outlined text-lg">error</span>@TempData["Error"]
+    </div>
+}
 @if (TempData["Info"] != null)
 {
     <div class="mb-6 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 px-5 py-3 text-sm text-slate-600 dark:text-slate-400 font-semibold flex items-center gap-2">
@@ -50,11 +56,11 @@
     </div>
 }
 
-@if (!User.IsInRole("SystemAdmin"))
+@if (User.IsInRole("Auditor"))
 {
     <div class="mb-6 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 px-5 py-3 text-sm text-blue-700 dark:text-blue-400 font-medium flex items-center gap-2">
         <span class="material-symbols-outlined text-lg">lock</span>
-        You can view pending requests, but only System Admins can approve or reject them.
+        You can view pending requests, but only System Admins and Volunteers can approve or reject them.
     </div>
 }
 
@@ -92,7 +98,7 @@
                     </div>
                 </div>
 
-                @if (User.IsInRole("SystemAdmin"))
+                @if (User.IsInRole("SystemAdmin") || User.IsInRole("Volunteer"))
                 {
                     <div class="flex items-center gap-3 shrink-0">
                         <form asp-controller="Aid" asp-action="Approve" asp-route-id="@a.AidId" method="post">

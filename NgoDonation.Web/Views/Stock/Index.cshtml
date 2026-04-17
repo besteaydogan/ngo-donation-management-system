@@ -18,10 +18,13 @@
                 @Model.CriticalCount Critical Alert@(Model.CriticalCount > 1 ? "s" : "")
             </a>
         }
-        <button onclick="document.getElementById('addItemPanel').classList.toggle('hidden')"
-                class="flex items-center gap-2 rounded-lg bg-primary text-white px-4 py-2 text-sm font-bold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/25">
-            <span class="material-symbols-outlined text-[18px]">add_circle</span> Add Item
-        </button>
+        @if (User.IsInRole("SystemAdmin") || User.IsInRole("Volunteer"))
+        {
+            <button onclick="document.getElementById('addItemPanel').classList.toggle('hidden')"
+                    class="flex items-center gap-2 rounded-lg bg-primary text-white px-4 py-2 text-sm font-bold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/25">
+                <span class="material-symbols-outlined text-[18px]">add_circle</span> Add Item
+            </button>
+        }
         <a asp-controller="Stock" asp-action="Alerts"
            class="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-text-main dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
             <span class="material-symbols-outlined text-[18px]">warning_amber</span> Alerts
@@ -42,30 +45,33 @@
     </div>
 }
 
-@* ── Add New Item Panel (collapsed by default) ──────────────────────────── *@
-<div id="addItemPanel" class="hidden mb-6 bg-card-bg dark:bg-slate-900 rounded-xl border border-primary/30 dark:border-primary/20 p-5 shadow-sm">
-    <h4 class="text-sm font-bold text-text-main dark:text-white flex items-center gap-2 mb-4">
-        <span class="material-symbols-outlined text-primary text-lg">add_box</span>
-        Add New Inventory Item
-    </h4>
-    <form asp-controller="Stock" asp-action="Create" method="post" class="flex flex-col sm:flex-row gap-3 items-end">
-        @Html.AntiForgeryToken()
-        <div class="flex-1">
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Item Name *</label>
-            <input type="text" name="itemName" required placeholder="e.g. Blanket, Clothing, Food Pack"
-                   class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
-        </div>
-        <div class="w-32">
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Initial Stock</label>
-            <input type="number" name="initialStock" value="0" min="0"
-                   class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none text-center" />
-        </div>
-        <button type="submit"
-                class="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-white text-sm font-bold shadow-sm shadow-primary/25 hover:bg-primary/90 whitespace-nowrap">
-            <span class="material-symbols-outlined text-[16px]">save</span> Save Item
-        </button>
-    </form>
-</div>
+@if (User.IsInRole("SystemAdmin") || User.IsInRole("Volunteer"))
+{
+    @* ── Add New Item Panel (collapsed by default) ──────────────────────────── *@
+    <div id="addItemPanel" class="hidden mb-6 bg-card-bg dark:bg-slate-900 rounded-xl border border-primary/30 dark:border-primary/20 p-5 shadow-sm">
+        <h4 class="text-sm font-bold text-text-main dark:text-white flex items-center gap-2 mb-4">
+            <span class="material-symbols-outlined text-primary text-lg">add_box</span>
+            Add New Inventory Item
+        </h4>
+        <form asp-controller="Stock" asp-action="Create" method="post" class="flex flex-col sm:flex-row gap-3 items-end">
+            @Html.AntiForgeryToken()
+            <div class="flex-1">
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Item Name *</label>
+                <input type="text" name="itemName" required placeholder="e.g. Blanket, Clothing, Food Pack"
+                       class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
+            </div>
+            <div class="w-32">
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Initial Stock</label>
+                <input type="number" name="initialStock" value="0" min="0"
+                       class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none text-center" />
+            </div>
+            <button type="submit"
+                    class="flex items-center gap-2 px-5 py-2 rounded-lg bg-primary text-white text-sm font-bold shadow-sm shadow-primary/25 hover:bg-primary/90 whitespace-nowrap">
+                <span class="material-symbols-outlined text-[16px]">save</span> Save Item
+            </button>
+        </form>
+    </div>
+}
 
 <!-- Search -->
 <form method="get" asp-action="Index" class="mb-6 relative group">
@@ -132,29 +138,32 @@
                             }
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <form asp-controller="Stock" asp-action="UpdateQuantity" method="post" class="flex items-center gap-2">
-                                    <input type="hidden" name="id" value="@item.ItemId" />
-                                    <input type="number" name="quantity" value="@item.CurrentStock" min="0"
-                                           class="w-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-2 py-1 text-sm text-center text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
-                                    <button type="submit"
-                                            class="px-3 py-1 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors">
-                                        Update
-                                    </button>
-                                </form>
-                                @if (User.IsInRole("SystemAdmin"))
-                                {
-                                    <form asp-controller="Stock" asp-action="Delete" asp-route-id="@item.ItemId" method="post"
-                                          onsubmit="return confirm('Remove @item.ItemName from inventory?')">
-                                        @Html.AntiForgeryToken()
+                            @if (User.IsInRole("SystemAdmin") || User.IsInRole("Volunteer"))
+                            {
+                                <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <form asp-controller="Stock" asp-action="UpdateQuantity" method="post" class="flex items-center gap-2">
+                                        <input type="hidden" name="id" value="@item.ItemId" />
+                                        <input type="number" name="quantity" value="@item.CurrentStock" min="0"
+                                               class="w-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-card-bg dark:bg-slate-800 px-2 py-1 text-sm text-center text-text-main dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none" />
                                         <button type="submit"
-                                                class="flex items-center p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-700 transition-colors"
-                                                title="Delete item">
-                                            <span class="material-symbols-outlined text-[18px]">delete</span>
+                                                class="px-3 py-1 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors">
+                                            Update
                                         </button>
                                     </form>
-                                }
-                            </div>
+                                    @if (User.IsInRole("SystemAdmin"))
+                                    {
+                                        <form asp-controller="Stock" asp-action="Delete" asp-route-id="@item.ItemId" method="post"
+                                              onsubmit="return confirm('Remove @item.ItemName from inventory?')">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit"
+                                                    class="flex items-center p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-700 transition-colors"
+                                                    title="Delete item">
+                                                <span class="material-symbols-outlined text-[18px]">delete</span>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            }
                         </td>
                     </tr>
                 }

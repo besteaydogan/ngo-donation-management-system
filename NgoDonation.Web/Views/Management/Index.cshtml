@@ -25,14 +25,17 @@
 <!-- Tab Switcher -->
 <div class="flex justify-center mb-10">
     <div class="flex items-center gap-1 p-1 bg-card-bg dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
-        <a asp-controller="Management" asp-action="Index" asp-route-tab="users"
-           class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg transition-all @(activeTab == "users" ? "bg-primary text-white shadow" : "text-slate-500 dark:text-slate-400 hover:text-text-main dark:hover:text-slate-200")">
-            <span class="material-symbols-outlined text-sm">group</span> Users
-        </a>
-        <a asp-controller="Management" asp-action="Index" asp-route-tab="settings"
-           class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg transition-all @(activeTab == "settings" ? "bg-primary text-white shadow" : "text-slate-500 dark:text-slate-400 hover:text-text-main dark:hover:text-slate-200")">
-            <span class="material-symbols-outlined text-sm">settings_suggest</span> Settings
-        </a>
+        @if (User.IsInRole("SystemAdmin"))
+        {
+            <a asp-controller="Management" asp-action="Index" asp-route-tab="users"
+               class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg transition-all @(activeTab == "users" ? "bg-primary text-white shadow" : "text-slate-500 dark:text-slate-400 hover:text-text-main dark:hover:text-slate-200")">
+                <span class="material-symbols-outlined text-sm">group</span> Users
+            </a>
+            <a asp-controller="Management" asp-action="Index" asp-route-tab="settings"
+               class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg transition-all @(activeTab == "settings" ? "bg-primary text-white shadow" : "text-slate-500 dark:text-slate-400 hover:text-text-main dark:hover:text-slate-200")">
+                <span class="material-symbols-outlined text-sm">settings_suggest</span> Settings
+            </a>
+        }
         <a asp-controller="Management" asp-action="Index" asp-route-tab="logs"
            class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg transition-all @(activeTab == "logs" ? "bg-primary text-white shadow" : "text-slate-500 dark:text-slate-400 hover:text-text-main dark:hover:text-slate-200")">
             <span class="material-symbols-outlined text-sm">history_edu</span> Logs

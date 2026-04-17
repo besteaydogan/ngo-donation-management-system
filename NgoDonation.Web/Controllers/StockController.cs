@@ -22,6 +22,7 @@ public class StockController : Controller
     }
 
     // GET /Stock
+    [Authorize(Roles = "SystemAdmin,Volunteer,Auditor")]
     public async Task<IActionResult> Index(string? q, int page = 1)
     {
         const int pageSize = 10;
@@ -91,7 +92,7 @@ public class StockController : Controller
     // POST /Stock/Delete/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Roles = "SystemAdmin")]
+    [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Delete(int id)
     {
         var item = await _context.Inventory.FindAsync(id);
@@ -137,6 +138,7 @@ public class StockController : Controller
     }
 
     // GET /Stock/Alerts
+    [Authorize(Roles = "SystemAdmin,Volunteer,Auditor")]
     public async Task<IActionResult> Alerts()
     {
         var critical = await _context.Inventory
