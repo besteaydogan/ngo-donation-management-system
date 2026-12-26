@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using NgoDonation.Core.Entities;
-using NgoDonation.Core.Interfaces;
 using NgoDonation.Data;
 using NgoDonation.Services.Interfaces;
 
@@ -84,22 +83,61 @@ public class AidDistributionService : IAidDistributionService
         return true;
     }
 
-    public async Task<bool> ApproveAidAsync(int aidId, int adminId)
-    {
-        var aid = await _context.AidDistributions.FindAsync(aidId);
-        if (aid == null || aid.IsApproved) return false;
+    public async Task<bool> ApproveAidAsync(int aidId, int adminId) =>
+        (await ApproveWithDetailsAsync(aidId, adminId)).Status == AidApprovalStatus.Approved;
 
-        var item = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName.ToLower() == aid.AidType.ToLower());
-        if (item == null || item.CurrentStock < aid.Quantity)
-        {
-            return false; // Stock might have dropped meanwhile
-        }
+    public async Task<AidApprovalResult> ApproveWithDetailsAsync(int aidId, int approverId)
+    {
+        var aid = await _context.AidDistributions
+            .Include(a => a.Beneficiary)
+            .FirstOrDefaultAsync(a => a.AidId == aidId);
+        if (aid == null)
+            return new(AidApprovalStatus.NotFound);
+        if (aid.IsApproved)
+            return new(AidApprovalStatus.AlreadyApproved, aid);
+
+        var aidType = aid.AidType.ToLowerInvariant();
+        var item = await _context.Inventory
+            .Where(i => i.ItemName.ToLower() == aidType || (aidType == "cash aid" && i.ItemName.ToLower() == "cash"))
+            .OrderByDescending(i => i.ItemName == aid.AidType)
+            .ThenBy(i => i.ItemId)
+            .FirstOrDefaultAsync();
+        if (item == null)
+            return new(AidApprovalStatus.StockNotFound, aid);
+        if (item.CurrentStock < aid.Quantity)
+            return new(AidApprovalStatus.InsufficientStock, aid, item.CurrentStock);
 
         item.CurrentStock -= aid.Quantity;
         aid.IsApproved = true;
 
-        await _context.SaveChangesAsync();
-        return true;
+        FinancialLedger? expense = null;
+        if (string.Equals(item.ItemName, "cash", StringComparison.OrdinalIgnoreCase))
+        {
+            expense = new FinancialLedger
+            {
+                TransactionType = TransactionType.Expense,
+                Amount = aid.Quantity,
+                Date = DateTime.UtcNow,
+                Description = $"Aid approved: {aid.AidType} × {aid.Quantity} for {aid.Beneficiary?.FullName ?? $"#{aid.BeneficiaryId}"}",
+                UserId = approverId
+            };
+            _context.FinancialLedgers.Add(expense);
+        }
+
+        try
+        {
+            // The IsApproved concurrency token and the shared save keep approval, stock, and audit atomic.
+            await _context.SaveChangesAsUserAsync(approverId);
+            return new(AidApprovalStatus.Approved, aid, ExpenseRecorded: expense != null);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _context.Entry(aid).State = EntityState.Detached;
+            _context.Entry(item).State = EntityState.Detached;
+            if (expense != null)
+                _context.Entry(expense).State = EntityState.Detached;
+            return new(AidApprovalStatus.Conflict);
+        }
     }
 
     public async Task<bool> RejectAidAsync(int aidId)

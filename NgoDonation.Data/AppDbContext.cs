@@ -40,6 +40,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Donation>().HasKey(d => d.DonationId);
         modelBuilder.Entity<Beneficiary>().HasKey(b => b.BeneficiaryId);
         modelBuilder.Entity<AidDistribution>().HasKey(a => a.AidId);
+        modelBuilder.Entity<AidDistribution>().Property(a => a.IsApproved).IsConcurrencyToken();
         modelBuilder.Entity<InventoryItem>().HasKey(i => i.ItemId);
         modelBuilder.Entity<AuditLog>().HasKey(a => a.LogId);
         modelBuilder.Entity<SystemSetting>().HasKey(s => s.SettingId);
@@ -85,13 +86,30 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.SetNull);
     }
 
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesWithAuditAsync(null, cancellationToken);
+
+    public Task<int> SaveChangesAsUserAsync(int userId, CancellationToken cancellationToken = default) =>
+        SaveChangesWithAuditAsync(userId, cancellationToken);
+
+    private async Task<int> SaveChangesWithAuditAsync(int? actingUserId, CancellationToken cancellationToken)
     {
-        OnBeforeSaveChanges();
-        return await base.SaveChangesAsync(cancellationToken);
+        var auditLogs = CreateAuditLogs(actingUserId);
+        AuditLogs.AddRange(auditLogs);
+
+        try
+        {
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            foreach (var log in auditLogs)
+                Entry(log).State = EntityState.Detached;
+            throw;
+        }
     }
 
-    private void OnBeforeSaveChanges()
+    private List<AuditLog> CreateAuditLogs(int? actingUserId)
     {
         ChangeTracker.DetectChanges();
         
@@ -104,7 +122,7 @@ public class AppDbContext : DbContext
             var auditEntry = new AuditEntry(entry)
             {
                 TableName = entry.Entity.GetType().Name,
-                UserId = _userSession?.GetCurrentUserId(),
+                UserId = actingUserId ?? _userSession?.GetCurrentUserId(),
                 IpAddress = _userSession?.GetIpAddress()
             };
             
@@ -122,6 +140,8 @@ public class AppDbContext : DbContext
                 if (property.Metadata.IsPrimaryKey())
                 {
                     auditEntry.KeyValues[propertyName] = property.CurrentValue;
+                    if (actingUserId.HasValue && entry.State == EntityState.Modified)
+                        auditEntry.NewValues[propertyName] = property.CurrentValue;
                     continue;
                 }
 
@@ -147,10 +167,7 @@ public class AppDbContext : DbContext
             }
         }
 
-        foreach (var auditEntry in auditEntries)
-        {
-            AuditLogs.Add(auditEntry.ToAudit());
-        }
+        return auditEntries.Select(entry => entry.ToAudit()).ToList();
     }
 }
 

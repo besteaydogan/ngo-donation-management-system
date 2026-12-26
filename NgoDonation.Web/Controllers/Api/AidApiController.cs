@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NgoDonation.Core.Entities;
 using NgoDonation.Data;
 using NgoDonation.Services.Interfaces;
+using System.Security.Claims;
 
 namespace NgoDonation.Web.Controllers.Api;
 
@@ -14,11 +15,13 @@ public class AidApiController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly ISmsService _smsService;
+    private readonly IAidDistributionService _aidService;
 
-    public AidApiController(AppDbContext context, ISmsService smsService)
+    public AidApiController(AppDbContext context, ISmsService smsService, IAidDistributionService aidService)
     {
         _context = context;
         _smsService = smsService;
+        _aidService = aidService;
     }
 
     [HttpGet("pending")]
@@ -90,38 +93,23 @@ public class AidApiController : ControllerBase
     [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> ApproveAid(int id)
     {
-        var aid = await _context.AidDistributions
-            .Include(a => a.Beneficiary)
-            .FirstOrDefaultAsync(a => a.AidId == id);
+        if (!int.TryParse(User.FindFirstValue("UserId"), out var approverId) || approverId <= 0)
+            return Forbid();
 
-        if (aid == null) return NotFound("Aid request not found.");
-        if (aid.IsApproved) return BadRequest("Already approved.");
-
-        var inventoryItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName == aid.AidType || (aid.AidType == "Cash Aid" && i.ItemName == "Cash"));
-        
-        if (inventoryItem == null) return BadRequest($"Stock item '{aid.AidType}' not found.");
-        if (inventoryItem.CurrentStock < aid.Quantity) return BadRequest($"Insufficient stock. Available: {inventoryItem.CurrentStock}");
-
-        var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value;
-        int userId = int.TryParse(userIdClaim, out int uid) ? uid : 1;
-
-        aid.IsApproved = true;
-        inventoryItem.CurrentStock -= (int)aid.Quantity;
-
-        if (inventoryItem.ItemName.ToLower() == "cash")
+        var approval = await _aidService.ApproveWithDetailsAsync(id, approverId);
+        if (approval.Status != AidApprovalStatus.Approved)
         {
-            _context.FinancialLedgers.Add(new FinancialLedger
+            return approval.Status switch
             {
-                TransactionType = TransactionType.Expense,
-                Amount = aid.Quantity,
-                Date = DateTime.UtcNow,
-                Description = $"API Aid approved: {aid.AidType} × {aid.Quantity} for {aid.Beneficiary?.FullName ?? $"#{aid.BeneficiaryId}"}",
-                UserId = userId
-            });
+                AidApprovalStatus.NotFound => NotFound("Aid request not found."),
+                AidApprovalStatus.AlreadyApproved => BadRequest("Already approved."),
+                AidApprovalStatus.StockNotFound => BadRequest($"Stock item '{approval.Aid!.AidType}' not found."),
+                AidApprovalStatus.InsufficientStock => BadRequest($"Insufficient stock. Available: {approval.AvailableStock}"),
+                _ => Conflict("Aid request changed during approval. Refresh its current status.")
+            };
         }
 
-        await _context.SaveChangesAsync();
-
+        var aid = approval.Aid!;
         if (!string.IsNullOrWhiteSpace(aid.Beneficiary?.Phone))
         {
             await _smsService.SendAsync(aid.Beneficiary.Phone,

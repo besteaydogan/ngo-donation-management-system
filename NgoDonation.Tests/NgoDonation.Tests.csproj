@@ -24,6 +24,7 @@
     <ProjectReference Include="..\NgoDonation.Core\NgoDonation.Core.csproj" />
     <ProjectReference Include="..\NgoDonation.Data\NgoDonation.Data.csproj" />
     <ProjectReference Include="..\NgoDonation.Services\NgoDonation.Services.csproj" />
+    <ProjectReference Include="..\NgoDonation.Web\NgoDonation.Web.csproj" />
   </ItemGroup>
 
 </Project>

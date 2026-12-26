@@ -129,6 +129,9 @@ public class AidDistributionServiceTests
 
         Assert.True(result);
         Assert.True(aid.IsApproved);
+        var approvalLog = await ctx.AuditLogs.SingleAsync(log =>
+            log.TableName == nameof(AidDistribution) && log.Action == "UPDATE");
+        Assert.Equal(1, approvalLog.UserId);
     }
 
     [Fact]
