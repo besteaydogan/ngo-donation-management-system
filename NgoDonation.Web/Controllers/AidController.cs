@@ -15,12 +15,14 @@ public class AidController : Controller
     private readonly AppDbContext _context;
     private readonly ISmsService _smsService;
     private readonly IEmailService _emailService;
+    private readonly IAidDistributionService _aidService;
 
-    public AidController(AppDbContext context, ISmsService smsService, IEmailService emailService)
+    public AidController(AppDbContext context, ISmsService smsService, IEmailService emailService, IAidDistributionService aidService)
     {
         _context = context;
         _smsService = smsService;
         _emailService = emailService;
+        _aidService = aidService;
     }
 
     // GET /Aid
@@ -159,59 +161,33 @@ public class AidController : Controller
     [Authorize(Roles = "SystemAdmin,Volunteer")]
     public async Task<IActionResult> Approve(int id)
     {
-        var aid = await _context.AidDistributions
-            .Include(a => a.Beneficiary)
-            .FirstOrDefaultAsync(a => a.AidId == id);
+        if (!int.TryParse(User.FindFirstValue("UserId"), out var approverId) || approverId <= 0)
+            return Forbid();
 
-        if (aid != null)
+        var approval = await _aidService.ApproveWithDetailsAsync(id, approverId);
+        if (approval.Status != AidApprovalStatus.Approved)
         {
-            // Map "Cash Aid" to "Cash" for default seeded items, otherwise use exact match
-            var inventoryItem = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemName == aid.AidType || (aid.AidType == "Cash Aid" && i.ItemName == "Cash"));
-            
-            if (inventoryItem == null)
+            TempData["Error"] = approval.Status switch
             {
-                TempData["Error"] = $"No stock item named '{aid.AidType}' was found. Please add it in the Stock module.";
-                return RedirectToAction(nameof(Pending));
-            }
-            
-            if (inventoryItem.CurrentStock < aid.Quantity)
-            {
-                TempData["Error"] = $"Insufficient stock for '{aid.AidType}': available {inventoryItem.CurrentStock}, requested {aid.Quantity}.";
-                return RedirectToAction(nameof(Pending));
-            }
-
-            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value;
-            int userId = int.TryParse(userIdClaim, out int uid) ? uid : 1;
-
-            aid.IsApproved = true;
-            inventoryItem.CurrentStock -= (int)aid.Quantity;
-
-            // ── FinancialLedger: Expense record ONLY FOR CASH ─────────────────
-            // Distributing physical goods shouldn't be recorded as financial expense
-            if (inventoryItem.ItemName.ToLower() == "cash")
-            {
-                _context.FinancialLedgers.Add(new FinancialLedger
-                {
-                    TransactionType = TransactionType.Expense,
-                    Amount = aid.Quantity,
-                    Date = DateTime.UtcNow,
-                    Description = $"Aid approved: {aid.AidType} × {aid.Quantity} for {aid.Beneficiary?.FullName ?? $"#{aid.BeneficiaryId}"}",
-                    UserId = userId
-                });
-            }
-
-            await _context.SaveChangesAsync();
-
-            // ── SMS notification to beneficiary ───────────────────────────────
-            var phone = aid.Beneficiary?.Phone;
-            if (!string.IsNullOrWhiteSpace(phone))
-            {
-                await _smsService.SendAsync(phone,
-                    $"Dear {aid.Beneficiary!.FullName}, your aid request ({aid.AidType} x{aid.Quantity}) has been approved. Best regards.");
-            }
-
-            TempData["Success"] = "Aid request approved. FinancialLedger Expense recorded.";
+                AidApprovalStatus.NotFound => "Aid request not found.",
+                AidApprovalStatus.AlreadyApproved => "This aid request is already approved.",
+                AidApprovalStatus.StockNotFound => $"No stock item named '{approval.Aid!.AidType}' was found. Please add it in the Stock module.",
+                AidApprovalStatus.InsufficientStock => $"Insufficient stock for '{approval.Aid!.AidType}': available {approval.AvailableStock}, requested {approval.Aid.Quantity}.",
+                _ => "This aid request changed during approval. Refresh the list to see its current status."
+            };
+            return RedirectToAction(nameof(Pending));
         }
+
+        var aid = approval.Aid!;
+        if (!string.IsNullOrWhiteSpace(aid.Beneficiary?.Phone))
+        {
+            await _smsService.SendAsync(aid.Beneficiary.Phone,
+                $"Dear {aid.Beneficiary.FullName}, your aid request ({aid.AidType} x{aid.Quantity}) has been approved. Best regards.");
+        }
+
+        TempData["Success"] = approval.ExpenseRecorded
+            ? "Aid request approved. FinancialLedger Expense recorded."
+            : "Aid request approved.";
         return RedirectToAction(nameof(Pending));
     }
 

@@ -75,6 +75,10 @@ dotnet test NgoDonationSystem.sln
 
 Mevcut test paketi kimlik doğrulama ve yardım dağıtımı iş kurallarını kapsar.
 
+Web ekranı ve REST API aynı yardım onay işlemini kullanır. Yalnızca bekleyen talebi onaylayan işlem stoğu düşürür. Nakit gideri ve denetim kayıtları aynı veritabanı işleminde kaydedilir. Yardım denetim kaydında talep kimliği ve onayı veren kullanıcı bulunur.
+
+Eşzamanlı onay testini çalıştırmak için `NGO_APPROVAL_TEST_POSTGRES` ortam değişkenine test PostgreSQL sunucusunun bağlantı dizesini verin ve `dotnet test NgoDonationSystem.sln --filter AidApprovalPostgresTests` komutunu çalıştırın. Test, bağlantıdaki rol ile benzersiz adlı geçici bir veritabanı oluşturup bitince kaldırır.
+
 ## API
 
 Uygulama çalışırken Swagger arayüzüne `/swagger` yolundan erişilebilir. API uçları bağış, yardım, stok, yönetim ve dashboard işlemlerini kapsar.
